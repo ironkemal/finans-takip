@@ -1,0 +1,101 @@
+name: android-apk
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths-ignore: ['docs/**', '*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+
+      # Her derlemede versionCode artar (Play Store'a çıkarken şart).
+      - name: versionCode
+        run: |
+          jq --argjson v "${{ github.run_number }}" '.expo.android.versionCode = $v' app.json > app.tmp && mv app.tmp app.json
+
+      - name: Expo prebuild (Expo/EAS hesabı gerekmez)
+        env:
+          CI: '1'
+          EXPO_NO_TELEMETRY: '1'
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Gradle assembleRelease
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+
+      # Kalıcı imza anahtarı: önce repo secret'ı, yoksa önbellek, yoksa yeni üretilir.
+      # Ortak "Android Debug" anahtarı KULLANILMAZ (HyperOS/Xiaomi "package appears to be invalid" diyor).
+      - name: Keystore önbelleği
+        uses: actions/cache@v4
+        with:
+          path: ci-keystore
+          key: finans-takip-keystore-v1
+
+      - name: Keystore hazırla
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS_SECRET: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p ci-keystore
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > ci-keystore/release.jks
+            echo "KS_SOURCE=secret" >> "$GITHUB_ENV"
+          elif [ -f ci-keystore/release.jks ]; then
+            echo "KS_SOURCE=cache" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -v -keystore ci-keystore/release.jks -alias finans -keyalg RSA -keysize 2048 \
+              -validity 10000 -storepass finanstakip-ci -keypass finanstakip-ci -dname "CN=Finans Takip"
+            echo "KS_SOURCE=generated" >> "$GITHUB_ENV"
+          fi
+          echo "KS_PASS=${KS_PASS_SECRET:-finanstakip-ci}" >> "$GITHUB_ENV"
+
+      - name: zipalign + imzala (v1+v2+v3) + doğrula
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          IN=android/app/build/outputs/apk/release/app-release.apk
+          OUT=finans-takip-${{ github.run_number }}.apk
+          "$BT/zipalign" -p -f 4 "$IN" aligned.apk
+          "$BT/apksigner" sign --ks ci-keystore/release.jks --ks-key-alias finans \
+            --ks-pass env:KS_PASS --key-pass env:KS_PASS \
+            --min-sdk-version 21 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --out "$OUT" aligned.apk
+          "$BT/apksigner" verify --verbose --print-certs "$OUT" | head -12
+          echo "APK_FILE=$OUT" >> "$GITHUB_ENV"
+
+      - name: Release olarak yayımla
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: Finans Takip APK #${{ github.run_number }}
+          prerelease: true
+          files: ${{ env.APK_FILE }}
+          body: |
+            Telefondan bu sayfadaki APK dosyasını indirip kurabilirsin.
+            İmza anahtarı kaynağı: ${{ env.KS_SOURCE }}. `generated` ise anahtar ilk kez üretildi; kalıcı olması için
+            ANDROID_KEYSTORE_BASE64 secret'ı ekle (Play Store'a çıkmadan önce şart).
