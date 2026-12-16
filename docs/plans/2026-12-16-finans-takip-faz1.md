@@ -65,7 +65,7 @@ __tests__/domain/*.test.ts
 
 **Dosyalar:** repo kökü, `package.json`, `jest.config.js`, `.github/workflows/test.yml`, `src/domain/money.ts`, `__tests__/domain/money.test.ts`
 
-- [ ] `npx create-expo-app@latest . --template tabs` (boş repoda; `docs/` korunur). TypeScript strict açık olsun.
+- [x] `npx create-expo-app@latest . --template tabs` (boş repoda; `docs/` korunur). TypeScript strict açık olsun.
 - [ ] `npx expo install expo-sqlite expo-document-picker expo-file-system` ve `npm i papaparse zustand`, `npm i -D @types/papaparse jest-expo jest @testing-library/react-native`.
 - [ ] `package.json`'a `"test": "jest"`, jest preset `jest-expo`.
 - [ ] Önce test:
