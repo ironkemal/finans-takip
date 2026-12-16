@@ -13,5 +13,15 @@ export const tr = {
   'note.vorauszahlung': 'İşletme kârı var: Finanzamt Vorauszahlung isteyebilir; aylık yaklaşık {monthly} € kenara ayır.',
   'note.estimatedWithholding': 'Kesilen Lohnsteuer bordro girilmediği için tahmin edildi.',
   'note.abgeltungSimplified': 'Abgeltungsteuer\'de kilise vergisi indirimi basitleştirildi.',
+  'advice.reassign.title': '"{label}" giderini iş gideri yap',
+  'advice.reassign.body': 'Bu gider şu an özel sayılıyor. İş gideri olarak atarsan yıl sonu iadene yaklaşık {amount} € eklenir.',
+  'advice.wkBelow.title': 'Werbungskosten Pauschbetrag altında',
+  'advice.wkBelow.body': 'Gerçek iş giderlerin {actual} €; Pauschbetrag {pauschale} €. Ek {remaining} € gider vergiye etki etmez.',
+  'advice.kleinunternehmer.title': 'Kleinunternehmer sınırı aşılıyor',
+  'advice.kleinunternehmer.body': 'Önceki yıl cirosu {prev} € / beklenen ciro {expected} €. Sınırlar: önceki yıl {limPrev} €, cari yıl {limCur} €. Aşarsan Umsatzsteuer içeren fatura gerekir.',
+  'advice.vorauszahlung.title': 'Vergi ödemesi için kenara para ayır',
+  'advice.vorauszahlung.body': 'İşletme geliri nedeniyle ek vergi doğuyor; aylık yaklaşık {monthly} € ayır.',
+  'advice.erststudium.title': 'Studium masrafın bu yıl etkisiz',
+  'advice.erststudium.body': 'İlk Studium masrafı yalnız vergiye tabi gelirin varsa işe yarar ve devredilmez. Gelir/zarar durumun değişirse tekrar bak.',
 } as const;
 export type TrKey = keyof typeof tr;
