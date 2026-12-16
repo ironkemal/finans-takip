@@ -22,6 +22,8 @@ expo-file-system, papaparse (CSV), zustand (UI durumu), jest-expo, @testing-libr
 - UI metinleri Türkçe, vergi terimleri Almanca.
 - Sunucu yok, ağ çağrısı yok (Faz 1).
 - Expo/EAS hesabı kullanılmaz; APK GitHub Actions ile üretilir, kendi keystore ile imzalanır.
+- Başkaları da kullanabilecek: koda kişisel veri gömme; tüm UI metinleri `src/i18n/tr.ts` üzerinden `t()` ile.
+- İlk açılışta "Tahmindir, vergi danışmanlığı değildir" onayı.
 - Branch: `claude/laughing-fermat-ijctxb`.
 
 ## Dosya yapısı
@@ -90,6 +92,7 @@ export const fmt = (c: Cents) =>
   (c / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 ```
 
+- [ ] `src/i18n/tr.ts` (düz anahtar→metin nesnesi) ve `src/i18n/index.ts` (`t(key, vars?)`, `{x}` yer tutucu). Test: `t('hello', {name:'A'})`.
 - [ ] `.github/workflows/test.yml`: push'ta `npm ci && npx tsc --noEmit && npm test`.
 - [ ] `npm test` geçer → commit `chore: expo iskeleti ve test altyapısı`.
 
@@ -365,8 +368,9 @@ Sparkasse "CSV-CAMT V2" formatı: `;` ayraçlı, başlıklar arasında `Buchungs
 
 **Dosya:** `.github/workflows/android-apk.yml`
 
-- [ ] `app.json`: `android.package = "com.ironkemal.finanstakip"`, ad "Finans Takip".
+- [ ] `app.json`: `android.package = "com.ironkemal.finanstakip"`, ad "Finans Takip". `versionCode` CI'da `github.run_number` ile yazılır (prebuild sonrası `build.gradle`'a veya `app.config.ts` ile env'den).
 - [ ] İş akışı (push'ta `claude/**` ve `main`, ayrıca `workflow_dispatch`): Node LTS → `npm ci` → `npm test` → JDK 17 → `npx expo prebuild --platform android --no-install` → keystore: `secrets.ANDROID_KEYSTORE_BASE64` varsa onu, yoksa `actions/cache` ile saklanan, ilk çalışmada `keytool` ile üretilen anahtar → `./gradlew assembleRelease` → `apksigner sign --min-sdk-version 21` (v1+v2+v3; ortak Android Debug anahtarı KULLANMA — kullanıcının Xiaomi/HyperOS telefonu reddediyor) → `apksigner verify` → `softprops/action-gh-release` ile prerelease (`tag: apk-<run_number>`), APK ekli.
+- [ ] Kalıcı anahtar: ilk derlemede önbellek anahtarı üretildiyse, kullanıcıya bunu `ANDROID_KEYSTORE_BASE64` (+ `ANDROID_KEYSTORE_PASSWORD`) secret'ı olarak eklemesini ve yedeğini saklamasını söyle — Play'e çıkışta aynı anahtar gerekir, değişirse eski kurulumlar güncellenemez.
 - [ ] Push et, `gh api repos/ironkemal/finans-takip/actions/runs` ile derlemeyi takip et, bitince kullanıcıya Releases'teki doğrudan APK linkini ver.
 - [ ] commit.
 
@@ -374,6 +378,8 @@ Sparkasse "CSV-CAMT V2" formatı: `;` ayraçlı, başlıklar arasında `Buchungs
 
 - [ ] `npx tsc --noEmit`, `npm test` temiz.
 - [ ] Senaryo: sihirbazı Kemal'in gerçek durumuna yakın doldur (öğrenci + tam zamanlı iş + zarar eden Einzelunternehmen + AI abonelikleri) → Vergi ekranında Verlustausgleich ve iade görünüyor mu.
+- [ ] Koda gömülü kişisel veri yok mu kontrol et (`grep` ile maaş/eyalet sabitleri), UI metinleri `t()` üzerinden mi.
+- [ ] `docs/privacy.md`: veriler yalnız cihazda, ağ çağrısı yok, silme = Ayarlar → Tüm verileri sil.
 - [ ] `verification-before-completion` skilline göre kanıtla raporla; README'ye kısa kurulum/kullanım yaz.
 
 ---

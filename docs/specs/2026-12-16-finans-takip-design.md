@@ -4,8 +4,9 @@ Tarih: 2026-12-16 · Durum: taslak, kullanıcı onayı bekliyor
 
 ## 1. Amaç
 
-Kemal'in kendi kullanımı için, Almanya'ya özel, telefonda çalışan bir kişisel finans ve
-vergi asistanı. Şu üç soruya cevap verir:
+Almanya'ya özel, telefonda çalışan bir kişisel finans ve vergi asistanı. İlk kullanıcı
+Kemal; sonra eş dosta APK olarak verilebilir veya Google Play'e çıkabilir. Bu yüzden
+**genel kullanıma uygun** yapılır: koda kişisel veri gömülmez, her şey sihirbazdan gelir. Şu üç soruya cevap verir:
 
 1. **Ayda gerçekten ne kalıyor?** Net gelirler − sabit giderler − değişken harcamalar.
 2. **Yıl sonunda ne kadar geri alırım?** Tahmini Einkommensteuer ile kesilmiş Lohnsteuer
@@ -32,6 +33,21 @@ bir uyarı ve hesap kırılımı gösterilir.
   Studium kuralları.
 - Gösterge paneli: aylık nakit akışı, yıllık vergi tahmini, iade tahmini, öneriler.
 - Android APK: GitHub Actions ile derlenir, Releases sayfasına konur.
+
+### Başkalarının kullanımına hazırlık (Faz 1'de uyulacak kurallar)
+- Kişisel değer (eyalet, maaş, Hebesatz vb.) kodda yok; hepsi profil/sihirbazdan.
+- UI metinleri tek yerde (`src/i18n/tr.ts`, `t('anahtar')`); ileride `de`/`en` eklenebilir.
+- İmza anahtarı kalıcı olmalı: Play'e çıkınca aynı anahtar şart. Keystore GitHub secret'ta
+  tutulur ve kullanıcıya yedeği verilir (yalnız CI önbelleği yetmez, silinebilir).
+- Her derlemede `versionCode` artar (CI run numarası).
+- Veri cihazda kaldığı için gizlilik politikası basit; Play öncesi `docs/privacy.md` yazılır.
+- Uygulama içinde "Tahmindir, vergi danışmanlığı değildir" uyarısı ve ilk açılışta onay.
+
+### Faz 3 (Play Store, istenirse)
+- AAB derlemesi, Play Console hesabı (tek seferlik 25 $), mağaza metinleri/ekran görüntüleri,
+  gizlilik politikası linki, Data safety formu.
+- Yapay zeka başkalarına açılacaksa: herkesin kendi API anahtarını girmesi kullanıcı dostu
+  değil → küçük bir sunucu/proxy veya özelliği kapalı tutma kararı o zaman verilir.
 
 ### Faz 2 (sonra)
 - Claude API: gider sınıflandırma, "neden düşülür" açıklaması, Klarna ekran görüntüsünden
@@ -184,5 +200,6 @@ marjinal vergi oranı × düşülebilir tutar (motorla iki kez hesaplanarak bulu
 ## 11. Açık sorular (varsayılanlarla)
 
 - Eyalet, kilise üyeliği, eşin durumu, Studium türü → sihirbazda sorulur (varsayılan yok).
+  Kemal: Erststudium (2026-12-16'da teyit edildi) — senaryo testi 3 bu durumu kapsar.
 - Einzelunternehmen yazılım satışı: Gewerbe varsayılır (Freiberuf seçilebilir).
 - UG'den gelir: hem maaş hem kâr payı desteklenir.
