@@ -125,3 +125,14 @@ Kaynakların çoğu kasa/DRV/BMF sayfaları; ratgeber kaynakları "doğrulanacak
 
 Henüz yok / sınırlı: Faktorverfahren (IV gibi hesaplanır), V/VI üst kademe düzeltmeleri, eyalet değişikliği (yıl sonu ikameti esas),
 çocuğun 18 yaş sonrası eğitimde Kindergeld'i (25'e kadar), Kurzarbeit, emeklilik geliri, kira geliri, yatırım (ETF) gelirleri.
+
+## 9. Sözleşmeli sabit giderler
+
+- Asgari süre en çok 24 ay; 1.3.2022'den beri süre dolunca sözleşme süresiz devam eder ve en fazla 1 ay önceden feshedilir
+  (Gesetz für faire Verbraucherverträge; telekomda TKG). Sigortalar hariç (genelde 1 yıl, 3 ay önceden).
+  Kaynak: [Verbraucherzentrale](https://www.verbraucherzentrale.de/wissen/vertraege-reklamation/kundenrechte/gesetz-fuer-fairere-vertraege-mehr-schutz-bei-kosten-und-laufzeiten-55274),
+  [Bundesregierung](https://www.bundesregierung.de/breg-de/themen/buerokratieabbau/faire-verbrauchervertraege-1829172), [test.de](https://www.test.de/Gesetz-fuer-faire-Verbrauchervertraege-Langlaufende-Vertraege-werden-fairer-5600636-0/)
+- Deutschlandticket 2026: 63 €/ay ([bahn.de](https://int.bahn.de/en/faq/deutschlandticket-cost-new)); 2027 için 66,80 € haberi tek kaynakta, doğrulanmadı.
+- Rundfunkbeitrag 18,36 €/ay, genelde üç ayda bir 55,08 € (bu turda ayrıca doğrulanmadı).
+- Uygulamada: aralık aylık/3/6/12 aylık/tek seferlik; dönemsel ödemeler bütçede aylara bölünür (kapatılabilir);
+  asgari süre + fesih süresi → "en geç şu ay feshet"; hazır şablonlar (`src/domain/presets.ts`).

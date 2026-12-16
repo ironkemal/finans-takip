@@ -3,32 +3,42 @@ import { useMemo, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { newId } from '../src/db/id';
 import { DEDUCTION_RULES } from '../src/domain/deductions';
-import { isIsoDate } from '../src/domain/dates';
+import { isIsoDate, todayIso } from '../src/domain/dates';
+import { contractStatus } from '../src/domain/contracts';
+import { presetByKey } from '../src/domain/presets';
+import type { TrKey } from '../src/i18n/tr';
+import { monthLabel } from '../src/ui/budgetUi';
 import { fmt, type Cents } from '../src/domain/money';
 import { computeTax } from '../src/domain/taxEngine';
 import type { Assignment, ExpenseCategory, Owner, RecurringExpense } from '../src/domain/types';
 import { t } from '../src/i18n';
 import { useTaxData, useTaxInput } from '../src/state/useTaxInput';
-import { Banner, Button, Chips, DateField, Field, FieldLabel, MoneyField, NumberField, Screen, Txt } from '../src/ui/kit';
+import { Banner, Button, Chips, DateField, Field, FieldLabel, MoneyField, NumberField, Screen, ToggleRow, Txt } from '../src/ui/kit';
 import { assignmentOptions, categoryOptions } from '../src/ui/options';
 import { space } from '../src/ui/theme';
 
 export default function ExpenseForm() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, preset: presetKey } = useLocalSearchParams<{ id?: string; preset?: string }>();
+  const preset = presetByKey(presetKey);
   const { input } = useTaxData();
   const upsert = useTaxInput((s) => s.upsertRecurring);
   const del = useTaxInput((s) => s.deleteRecurring);
   const initial = id ? input?.recurring.find((r) => r.id === id) : undefined;
   const year = input?.profile.taxYear ?? new Date().getFullYear();
 
-  const [label, setLabel] = useState(initial?.label ?? '');
-  const [amount, setAmount] = useState<Cents | undefined>(initial?.amountCents);
-  const [interval, setInterval] = useState<RecurringExpense['interval']>(initial?.interval ?? 'monthly');
-  const [start, setStart] = useState(initial?.startDate ?? `${year}-01-01`);
+  const presetCat = preset?.category ?? 'other';
+  const [label, setLabel] = useState(initial?.label ?? (preset ? t(`preset.${preset.key}` as TrKey) : ''));
+  const [amount, setAmount] = useState<Cents | undefined>(initial?.amountCents ?? preset?.cents);
+  const [interval, setInterval] = useState<RecurringExpense['interval']>(initial?.interval ?? preset?.interval ?? 'monthly');
+  const [start, setStart] = useState(initial?.startDate ?? `${todayIso().slice(0, 7)}-01`);
   const [end, setEnd] = useState(initial?.endDate ?? '');
-  const [category, setCategory] = useState<ExpenseCategory>(initial?.category ?? 'other');
-  const [assignment, setAssignment] = useState<Assignment>(initial?.assignment ?? 'private');
-  const [share, setShare] = useState(initial?.businessSharePct ?? 0);
+  const [spread, setSpread] = useState(initial?.spread ?? true);
+  const [hasContract, setHasContract] = useState(initial ? !!initial.contract : !!preset?.termMonths);
+  const [term, setTerm] = useState(initial?.contract?.minTermMonths ?? preset?.termMonths ?? 24);
+  const [notice, setNotice] = useState(initial?.contract?.noticeMonths ?? preset?.noticeMonths ?? 1);
+  const [category, setCategory] = useState<ExpenseCategory>(initial?.category ?? presetCat);
+  const [assignment, setAssignment] = useState<Assignment>(initial?.assignment ?? DEDUCTION_RULES[presetCat].defaultAssignment);
+  const [share, setShare] = useState(initial?.businessSharePct ?? DEDUCTION_RULES[presetCat].sharePctDefault);
   const [paidVia, setPaidVia] = useState<RecurringExpense['paidVia']>(initial?.paidVia ?? 'sparkasse');
   const [owner, setOwner] = useState<Owner>(initial?.owner ?? 'self');
   const hasPartner = !!input?.profile.partner;
@@ -48,14 +58,24 @@ export default function ExpenseForm() {
     id: initial?.id ?? 'candidate', label: label.trim(), amountCents: amount, interval, startDate: start,
     endDate: end === '' ? undefined : end, category, assignment, businessSharePct: assignment === 'private' ? 0 : share, paidVia,
     owner: owner === 'partner' ? 'partner' : undefined,
+    spread: interval === 'monthly' || interval === 'once' ? undefined : spread,
+    contract: hasContract && interval !== 'once' ? { minTermMonths: term, noticeMonths: notice } : undefined,
+    presetKey: initial?.presetKey ?? preset?.key,
   } : null;
+  const status = candidate ? contractStatus(candidate, todayIso().slice(0, 7)) : null;
+  const statusText = !status ? null
+    : status.phase === 'minTerm' ? (status.earliestEnd === status.minTermEnd
+      ? t('exp.status.minTerm', { end: monthLabel(status.minTermEnd!), cancelBy: monthLabel(status.cancelBy!) })
+      : t('exp.status.minTermLate', { end: monthLabel(status.minTermEnd!), earliest: monthLabel(status.earliestEnd!) }))
+      : status.phase === 'rolling' ? t('exp.status.rolling', { earliest: monthLabel(status.earliestEnd!) })
+        : status.phase === 'ended' ? t('exp.status.ended') : null;
 
   const effect = useMemo(() => {
     if (!input || !candidate) return null;
     const others = input.recurring.filter((r) => r.id !== candidate.id);
     return computeTax({ ...input, recurring: [...others, candidate] }).refund - computeTax({ ...input, recurring: others }).refund;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [input, label, amount, interval, start, end, category, assignment, share, owner]);
+  }, [input, label, amount, interval, start, end, category, assignment, share, owner, spread]);
 
   const save = () => {
     if (!candidate) return;
@@ -78,13 +98,27 @@ export default function ExpenseForm() {
             value={owner} onChange={setOwner} />
         ) : null}
         <MoneyField label={t('exp.amount')} cents={amount} onChange={setAmount} />
+        {preset ? <Txt variant="muted">{preset.key === 'rundfunk' ? t('preset.rundfunkHint') : t('exp.presetHint')}</Txt> : null}
         <FieldLabel label={t('exp.interval')} />
-        <Chips options={[
-          { value: 'monthly' as const, label: t('exp.interval.monthly') },
-          { value: 'quarterly' as const, label: t('exp.interval.quarterly') },
-          { value: 'yearly' as const, label: t('exp.interval.yearly') }]} value={interval} onChange={setInterval} />
-        <DateField label={t('exp.start')} value={start} onChange={setStart} />
-        <DateField label={t('exp.end')} value={end} onChange={setEnd} optional />
+        <Chips options={(['monthly', 'quarterly', 'halfyearly', 'yearly', 'once'] as const).map((v) => ({ value: v, label: t(`exp.interval.${v}` as TrKey) }))}
+          value={interval} onChange={setInterval} />
+        {interval !== 'monthly' && interval !== 'once' ? (
+          <ToggleRow label={t('exp.spread')} value={spread} onChange={setSpread} info={t('exp.spreadInfo')} />
+        ) : null}
+        <DateField label={interval === 'once' ? t('exp.startOnce') : t('exp.start')} value={start} onChange={setStart} />
+        {interval !== 'once' ? <DateField label={t('exp.end')} value={end} onChange={setEnd} optional /> : null}
+        {interval !== 'once' ? (
+          <ToggleRow label={t('exp.contract')} value={hasContract} onChange={setHasContract} info={t('exp.contractInfo')} />
+        ) : null}
+        {hasContract && interval !== 'once' ? (
+          <View style={{ gap: space.sm }}>
+            <FieldLabel label={t('exp.term')} />
+            <Chips options={[1, 3, 6, 12, 24].map((n) => ({ value: n, label: t('exp.termMonths', { n }) }))} value={term} onChange={setTerm} />
+            <FieldLabel label={t('exp.notice')} />
+            <Chips options={[0, 1, 2, 3].map((n) => ({ value: n, label: t('exp.termMonths', { n }) }))} value={notice} onChange={setNotice} />
+          </View>
+        ) : null}
+        {statusText ? <Banner tone="info" text={statusText} /> : null}
         <FieldLabel label={t('exp.category')} info={DEDUCTION_RULES[category].hintTr} />
         <Chips options={categoryOptions()} value={category} onChange={pickCategory} />
         <FieldLabel label={t('exp.assignment')} info={t('exp.assignmentInfo')} />

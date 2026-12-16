@@ -1,3 +1,4 @@
+import { paidInYear } from './contracts';
 import type { Cents } from './money';
 import type { IncomeSource, RecurringExpense } from './types';
 import { DEDUCTION_RULES, deductibleCents } from './deductions';
@@ -9,13 +10,8 @@ export function activeMonths(startDate: string | undefined, endDate: string | un
   return Math.max(0, hi - lo + 1);
 }
 
-export function yearlyAmount(e: RecurringExpense, year: number): Cents {
-  const n = activeMonths(e.startDate, e.endDate, year);
-  if (n === 0) return 0;
-  if (e.interval === 'monthly') return e.amountCents * n;
-  if (e.interval === 'quarterly') return e.amountCents * Math.ceil(n / 3);
-  return e.amountCents;
-}
+/** Yılda gerçekten ödenen tutar (ödeme ayları başlangıçtan interval adımlarıyla). */
+export const yearlyAmount = (e: RecurringExpense, year: number): Cents => paidInYear(e, year);
 
 export function incomeYearly(i: IncomeSource, year: number): Cents {
   const n = activeMonths(i.startDate, i.endDate, year);

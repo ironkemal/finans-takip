@@ -5,8 +5,10 @@ import { newId } from '../../src/db/id';
 import { formatDateDe, isIsoDate, todayIso } from '../../src/domain/dates';
 import { fmt, fmtRound, type Cents } from '../../src/domain/money';
 import { getParams } from '../../src/domain/params';
+import { EXPENSE_PRESETS } from '../../src/domain/presets';
+import { intervalMonths } from '../../src/domain/contracts';
 import { ownInsuranceMonthlyCents, personOf } from '../../src/domain/person';
-import type { Bundesland, ExpenseCategory, IncomeSource, InsuranceType, Owner, Partner, Profile, RecurringExpense } from '../../src/domain/types';
+import type { Bundesland, IncomeSource, InsuranceType, Owner, Partner, Profile } from '../../src/domain/types';
 import { t } from '../../src/i18n';
 import type { TrKey } from '../../src/i18n/tr';
 import { useTaxInput } from '../../src/state/useTaxInput';
@@ -25,19 +27,7 @@ const INS: InsuranceType[] = ['gkv', 'student', 'family', 'pkv', 'voluntary'];
 const insOptions = () => INS.map((v) => ({ value: v, label: t(`wiz2.ins.${v}` as TrKey) }));
 const yearOk = (s: string) => /^(19|20)\d{2}$/.test(s);
 
-interface Preset { key: string; category: ExpenseCategory; interval: RecurringExpense['interval']; cents?: Cents }
-const PRESETS: Preset[] = [
-  { key: 'rent', category: 'rent', interval: 'monthly' },
-  { key: 'power', category: 'utilities', interval: 'monthly' },
-  { key: 'internet', category: 'phone_internet', interval: 'monthly' },
-  { key: 'phone', category: 'phone_internet', interval: 'monthly' },
-  { key: 'rundfunk', category: 'utilities', interval: 'monthly', cents: 1836 },
-  { key: 'liability', category: 'insurance_liability', interval: 'yearly' },
-  { key: 'ticket', category: 'transport', interval: 'monthly' },
-  { key: 'semester', category: 'study_fees', interval: 'yearly' },
-  { key: 'subs', category: 'leisure', interval: 'monthly' },
-  { key: 'gym', category: 'leisure', interval: 'monthly' },
-];
+const PRESETS = EXPENSE_PRESETS.filter((p) => ['home', 'telecom', 'mobility', 'study', 'insurance', 'subs'].includes(p.group));
 
 /** Bir kişinin sigorta seçimi + (sabit primli tiplerde) aylık tutar. */
 function InsuranceBlock({ label, type, setType, monthly, setMonthly, zusatz, setZusatz, computed }: {
@@ -109,8 +99,7 @@ export default function Onboarding() {
   // ---- Gelir ve sabit giderler (yalnız ilk kurulumda)
   const [drafts, setDrafts] = useState<IncomeSource[]>([]);
   const [adding, setAdding] = useState<Owner | null>(null);
-  const [presetAmounts, setPresetAmounts] = useState<Record<string, Cents | undefined>>(
-    Object.fromEntries(PRESETS.filter((p) => p.cents).map((p) => [p.key, p.cents])));
+  const [presetAmounts, setPresetAmounts] = useState<Record<string, Cents | undefined>>({});
 
   const partner: Partner | undefined = hasPartner ? {
     birthYear: Number(pBirth) || Number(birthYear) || 2000, churchMember: pChurch, healthInsurance: pIns,
@@ -160,7 +149,8 @@ export default function Onboarding() {
         const c = presetAmounts[p.key];
         if (!c || c <= 0) continue;
         upsertRecurring({ id: newId(), label: t(`preset.${p.key}` as TrKey), amountCents: c, interval: p.interval,
-          startDate: todayIso().slice(0, 8) + '01', category: p.category, assignment: 'private', businessSharePct: 0, paidVia: 'sparkasse' });
+          startDate: todayIso().slice(0, 8) + '01', category: p.category, assignment: 'private', businessSharePct: 0, paidVia: 'sparkasse',
+          presetKey: p.key });
       }
     }
     if (editing) router.back(); else router.replace('/');
@@ -294,8 +284,9 @@ export default function Onboarding() {
           <Txt variant="title">{t('wiz2.fix.title')}</Txt>
           <Txt variant="muted">{t('wiz2.fix.body')}</Txt>
           {PRESETS.map((p) => (
-            <MoneyField key={p.key} label={`${t(`preset.${p.key}` as TrKey)}${p.interval === 'yearly' ? ` (${t('wiz2.fix.yearly')})` : ''}`}
-              cents={presetAmounts[p.key]} onChange={(c) => setPresetAmounts({ ...presetAmounts, [p.key]: c })} />
+            <MoneyField key={p.key} label={`${t(`preset.${p.key}` as TrKey)}${p.interval !== 'monthly' ? ` (${t(`exp.interval.${p.interval}` as TrKey).toLowerCase()})` : ''}`}
+              cents={presetAmounts[p.key]} placeholder={p.cents ? fmt(p.cents).replace(' €', '') : undefined}
+              hint={p.key === 'rundfunk' ? t('preset.rundfunkHint') : undefined} onChange={(c) => setPresetAmounts({ ...presetAmounts, [p.key]: c })} />
           ))}
         </View>
       ) : null}
@@ -312,7 +303,7 @@ export default function Onboarding() {
             <Row left={t('wiz.s2.children')} right={String(children.length)} muted />
             <Row left={t('wiz.s3.title')} right={enrolled ? (studyKind === 'erststudium' ? t('wiz.s3.first') : t('wiz.s3.second')) : '-'} muted />
             {!editing ? <Row left={t('wiz2.inc.title')} right={drafts.length ? drafts.map((d) => d.label).join(', ') : '-'} muted /> : null}
-            {!editing ? <Row left={t('wiz2.sum.fixed')} right={fmt(PRESETS.reduce((a, p) => a + (presetAmounts[p.key] ?? 0) / (p.interval === 'yearly' ? 12 : 1), 0)) + t('common.perMonth')} muted /> : null}
+            {!editing ? <Row left={t('wiz2.sum.fixed')} right={fmt(PRESETS.reduce((a, p) => a + (presetAmounts[p.key] ?? 0) / Math.max(1, intervalMonths(p.interval)), 0)) + t('common.perMonth')} muted /> : null}
           </Card>
           <Collapsible title={t('wiz.extra.title')}>
             <Txt variant="muted">{t('wiz.extra.hint')}</Txt>

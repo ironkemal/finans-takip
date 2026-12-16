@@ -6,26 +6,55 @@ import { t } from '../../src/i18n';
 import { MONTHS_TR } from '../../src/i18n/months';
 import type { TrKey } from '../../src/i18n/tr';
 import { useTaxInput } from '../../src/state/useTaxInput';
+import { contractStatus, intervalMonths } from '../../src/domain/contracts';
+import { EXPENSE_PRESETS } from '../../src/domain/presets';
+import { formatDateDe, todayIso } from '../../src/domain/dates';
+import type { RecurringExpense } from '../../src/domain/types';
+import { monthLabel } from '../../src/ui/budgetUi';
 import { MoneyText } from '../../src/ui/kit';
 import { fmtRound } from '../../src/domain/money';
 import { Button, Card, Chips, Row, Screen, Txt } from '../../src/ui/kit';
 import { categoryLabel } from '../../src/ui/options';
 import { space, useTheme } from '../../src/ui/theme';
 
+const intervalText = (e: RecurringExpense) =>
+  e.interval === 'monthly' ? t('common.perMonth') : e.interval === 'once' ? ` · ${t('exp.interval.once')}`
+    : ` · ${t('items.every', { n: intervalMonths(e.interval) })}`;
+
 function Fixed() {
   const recurring = useTaxInput((s) => s.recurring);
+  const today = todayIso().slice(0, 7);
+  const used = new Set(recurring.map((r) => r.presetKey).filter(Boolean));
+  const suggestions = EXPENSE_PRESETS.filter((p) => !used.has(p.key));
   return (
     <View style={{ gap: space.md }}>
       {recurring.length === 0 ? <Txt variant="muted">{t('exp.fixed.none')}</Txt> : null}
-      {recurring.map((e) => (
-        <Card key={e.id} onPress={() => router.push({ pathname: '/expense-form', params: { id: e.id } })}>
-          <Row left={<Txt variant="h2">{e.label}</Txt>}
-            right={`${fmt(e.amountCents)} ${e.interval === 'monthly' ? t('common.perMonth') : e.interval === 'yearly' ? t('common.perYear') : '/3 ay'}`} />
-          <Txt variant="muted">{categoryLabel(e.category)} · {t(`exp.assignment.${e.assignment}` as TrKey)}
-            {e.assignment !== 'private' ? ` · %${e.businessSharePct}` : ''}</Txt>
-        </Card>
-      ))}
+      {recurring.map((e) => {
+        const st = contractStatus(e, today);
+        const contractLine = st.phase === 'minTerm' ? t('items.cancelBy', { m: monthLabel(st.cancelBy!) })
+          : st.phase === 'rolling' ? t('items.rolling') : st.phase === 'ended' ? t('exp.status.ended') : null;
+        return (
+          <Card key={e.id} onPress={() => router.push({ pathname: '/expense-form', params: { id: e.id } })}>
+            <Row left={<Txt variant="h2">{e.label}</Txt>} right={`${fmt(e.amountCents)}${intervalText(e)}`} />
+            <Txt variant="muted">{categoryLabel(e.category)}{e.assignment !== 'private' ? ` · ${t(`exp.assignment.${e.assignment}` as TrKey)} %${e.businessSharePct}` : ''}
+              {e.endDate ? ` · → ${formatDateDe(e.endDate)}` : ''}</Txt>
+            {contractLine ? <Txt variant="muted">{contractLine}</Txt> : null}
+          </Card>
+        );
+      })}
       <Button title={t('exp.fixed.new')} onPress={() => router.push('/expense-form')} />
+      {suggestions.length > 0 ? (
+        <View style={{ gap: space.sm, marginTop: space.md }}>
+          <Txt variant="label">{t('items.suggested')}</Txt>
+          <Txt variant="muted">{t('items.suggestedBody')}</Txt>
+          {suggestions.map((p) => (
+            <Card key={p.key} onPress={() => router.push({ pathname: '/expense-form', params: { preset: p.key } })}>
+              <Row left={<Txt>{t(`preset.${p.key}` as TrKey)}</Txt>}
+                right={<Txt variant="muted">{p.cents ? fmt(p.cents) : '…'} {t(`exp.interval.${p.interval}` as TrKey).toLowerCase()} ＋</Txt>} />
+            </Card>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }

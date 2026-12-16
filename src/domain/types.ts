@@ -140,9 +140,18 @@ export interface RecurringExpense {
   id: string;
   label: string;
   amountCents: Cents;
-  interval: 'monthly' | 'quarterly' | 'yearly';
+  /** once: tek seferlik (başlangıç ayında). */
+  interval: 'monthly' | 'quarterly' | 'halfyearly' | 'yearly' | 'once';
+  /** İlk ödeme / sözleşme başlangıcı. Sonraki ödemeler buradan interval adımlarıyla. */
   startDate: string;
+  /** Son ödeme ayı (dahil) ya da sözleşmenin bittiği tarih. */
   endDate?: string;
+  /** 3/6/12 aylık ödemeyi bütçede aylara böl (kenara ayır, varsayılan) ya da ödendiği ayda göster. */
+  spread?: boolean;
+  /** Sözleşme: asgari süre (Mindestlaufzeit) ve fesih süresi (Kündigungsfrist). */
+  contract?: { minTermMonths: number; noticeMonths: number };
+  /** Hangi hazır şablondan oluşturuldu (öneri listesinde tekrar gösterilmesin). */
+  presetKey?: string;
   category: ExpenseCategory;
   assignment: Assignment;
   businessSharePct: number;

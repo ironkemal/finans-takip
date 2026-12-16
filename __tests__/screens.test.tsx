@@ -64,3 +64,10 @@ test('Gider formu ve Ayarlar', async () => {
   expect(screen.getByText('Partnerim')).toBeTruthy();
   await render(<Settings />);
 });
+test('Kalemler > Sabit: önerilen şablonlar listelenir', async () => {
+  const { fireEvent } = require('@testing-library/react-native');
+  await render(<Items />);
+  await fireEvent.press(screen.getByText('Sabit giderler'));
+  expect(screen.getByText('Önerilen sabit giderler')).toBeTruthy();
+  expect(screen.getByText('Rundfunkbeitrag (GEZ)')).toBeTruthy();
+});

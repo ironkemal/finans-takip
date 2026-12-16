@@ -1,10 +1,11 @@
 import { actualKey, actualsMap, incomeInMonth } from './incomeMonth';
-import { addMonths, activeInMonth, monthsOfYear, ymYear } from './months';
+import { addMonths, monthsOfYear, ymYear } from './months';
 import type { Cents } from './money';
 import { getParams } from './params';
 import { personOf, ownInsuranceMonthlyCents } from './person';
 import { normalizeInput } from './migrate';
 import { computeTax } from './taxEngine';
+import { monthShare } from './contracts';
 import type { ExpenseCategory, MonthActual, Owner, RecurringExpense, ScenarioItem, TaxInput } from './types';
 
 /**
@@ -49,10 +50,8 @@ const inBudget = (input: TaxInput, owner: Owner | undefined) =>
   (owner ?? 'self') === 'self' || (input.profile.partner?.sharedBudget ?? true);
 
 function monthlyShare(e: RecurringExpense, month: string): { cents: Cents; spread: boolean } {
-  if (!activeInMonth(e.startDate, e.endDate, month)) return { cents: 0, spread: false };
-  if (e.interval === 'monthly') return { cents: e.amountCents, spread: false };
-  if (e.interval === 'quarterly') return { cents: Math.round(e.amountCents / 3), spread: true };
-  return { cents: Math.round(e.amountCents / 12), spread: true };
+  const m = monthShare(e, month);
+  return { cents: m.cents, spread: m.spread };
 }
 
 /** Kindergeld: doğum ayından 18 yaşını doldurduğu aya kadar (eğitimde 25'e uzayabilir — not). */
