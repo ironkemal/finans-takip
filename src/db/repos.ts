@@ -1,0 +1,59 @@
+import type { Db } from './schema';
+import type { IncomeSource, Profile, RecurringExpense, Transaction } from '../domain/types';
+
+type Row = { json: string };
+
+export function createRepos(db: Db) {
+  const parse = <T>(rows: Row[]): T[] => rows.map((r) => JSON.parse(r.json) as T);
+  const upsert = (table: string, id: string, value: unknown) =>
+    db.runSync(`INSERT INTO ${table} (id, json) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json`,
+      id, JSON.stringify(value));
+
+  return {
+    getProfile(): Profile | null {
+      const r = db.getFirstSync<Row>('SELECT json FROM profile WHERE id = 1');
+      return r ? (JSON.parse(r.json) as Profile) : null;
+    },
+    saveProfile(p: Profile): void {
+      db.runSync('INSERT INTO profile (id, json) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json',
+        JSON.stringify(p));
+    },
+
+    listIncomes: (): IncomeSource[] => parse(db.getAllSync<Row>('SELECT json FROM income_source ORDER BY rowid')),
+    upsertIncome: (i: IncomeSource): void => { upsert('income_source', i.id, i); },
+    deleteIncome: (id: string): void => { db.runSync('DELETE FROM income_source WHERE id = ?', id); },
+
+    listRecurring: (): RecurringExpense[] => parse(db.getAllSync<Row>('SELECT json FROM recurring_expense ORDER BY rowid')),
+    upsertRecurring: (e: RecurringExpense): void => { upsert('recurring_expense', e.id, e); },
+    deleteRecurring: (id: string): void => { db.runSync('DELETE FROM recurring_expense WHERE id = ?', id); },
+
+    /** month verilmezse tüm yıl. */
+    listTransactions(year: number, month?: number): Transaction[] {
+      const prefix = month ? `${year}-${String(month).padStart(2, '0')}-%` : `${year}-%`;
+      return parse(db.getAllSync<Row>('SELECT json FROM tx WHERE date LIKE ? ORDER BY date DESC, rowid DESC', prefix));
+    },
+    insertTransactions(rows: Transaction[]): { inserted: number; skipped: number } {
+      let inserted = 0;
+      db.withTransactionSync(() => {
+        for (const t of rows) {
+          const r = db.runSync('INSERT OR IGNORE INTO tx (id, date, import_hash, json) VALUES (?, ?, ?, ?)',
+            t.id, t.date, t.importHash ?? null, JSON.stringify(t));
+          inserted += r.changes;
+        }
+      });
+      return { inserted, skipped: rows.length - inserted };
+    },
+    updateTransaction(t: Transaction): void {
+      db.runSync('UPDATE tx SET date = ?, import_hash = ?, json = ? WHERE id = ?',
+        t.date, t.importHash ?? null, JSON.stringify(t), t.id);
+    },
+    deleteTransaction: (id: string): void => { db.runSync('DELETE FROM tx WHERE id = ?', id); },
+
+    deleteAll(): void {
+      db.withTransactionSync(() => {
+        for (const t of ['profile', 'income_source', 'recurring_expense', 'tx']) db.runSync(`DELETE FROM ${t}`);
+      });
+    },
+  };
+}
+export type Repos = ReturnType<typeof createRepos>;
