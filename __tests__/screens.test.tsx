@@ -1,0 +1,66 @@
+/**
+ * Duman testi: ana ekranlar gerçek store + bellek içi DB ile hatasız render olur ve kilit metinleri gösterir.
+ */
+import { render, screen } from '@testing-library/react-native';
+import { createRepos } from '../src/db/repos';
+import { memoryDb } from './helpers/memoryDb';
+import { baseProfile } from './helpers/profile';
+
+const mockRepos = createRepos(memoryDb());
+jest.mock('../src/db/client', () => ({ getRepos: () => mockRepos }));
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
+  useLocalSearchParams: () => ({}),
+}));
+jest.mock('react-native-safe-area-context', () => {
+  const { View } = require('react-native');
+  return { SafeAreaView: View, SafeAreaProvider: View };
+});
+
+import { taxStore } from '../src/state/useTaxInput';
+import Home from '../app/(tabs)/index';
+import Months from '../app/(tabs)/months';
+import Plan from '../app/(tabs)/plan';
+import Items from '../app/(tabs)/items';
+import Tax from '../app/(tabs)/tax';
+import Onboarding from '../app/onboarding/index';
+import IncomeFormScreen from '../app/income-form';
+import ExpenseForm from '../app/expense-form';
+import Settings from '../app/settings';
+
+beforeAll(() => {
+  const s = taxStore.getState();
+  s.saveProfile({
+    ...baseProfile, healthInsurance: 'student', zusatzbeitragPct: 2.69, student: { enrolled: true, kind: 'erststudium' },
+    partner: { birthYear: 1997, churchMember: false, healthInsurance: 'gkv', zusatzbeitragPct: 2.9,
+      student: { enrolled: false, kind: 'none' }, marriageDate: '2027-01-08', sharedBudget: true },
+  });
+  s.upsertIncome({ id: 'w', kind: 'werkstudent', label: 'Werkstudent', startDate: '2026-01-01', hourlyRateCents: 1600, weeklyHours: 20 });
+  s.upsertIncome({ id: 'p', kind: 'employment', label: 'Eşin maaşı', owner: 'partner', startDate: '2026-04-01',
+    entry: { basis: 'net', period: 'monthly', amountCents: 240000 } });
+  s.upsertRecurring({ id: 'r', label: 'Kira', amountCents: 90000, interval: 'monthly', startDate: '2026-01-01',
+    category: 'rent', assignment: 'private', businessSharePct: 0, paidVia: 'sparkasse' });
+  s.upsertScenario({ id: 'sc', label: 'Araba', type: 'expense', monthlyCents: 25000, start: '2027-01', active: true });
+});
+
+test('Bu Ay: birikim ve satırlar', async () => {
+  await render(<Home />);
+  expect(screen.getByText('Werkstudent')).toBeTruthy();
+  expect(screen.getByText('Öğrenci sağlık sigortası')).toBeTruthy();
+  expect(screen.getByText('Kira')).toBeTruthy();
+});
+test('Aylar', async () => { await render(<Months />); expect(screen.getAllByText(/toplamı/).length).toBeGreaterThan(0); });
+test('Planla', async () => { await render(<Plan />); expect(screen.getByText('Araba')).toBeTruthy(); });
+test('Kalemler', async () => { await render(<Items />); expect(screen.getByText('Eşin maaşı')).toBeTruthy(); });
+test('Vergi', async () => { await render(<Tax />); expect(screen.getByText(/Senin beyanın/)).toBeTruthy(); });
+test('Kurulum (düzenleme değil)', async () => { await render(<Onboarding />); expect(screen.getByText('Başla')).toBeTruthy(); });
+test('Gelir formu: kimin geliri + saatlik seçeneği', async () => {
+  await render(<IncomeFormScreen />);
+  expect(screen.getByText('Partnerim')).toBeTruthy();
+  expect(screen.getByText('Saatlik')).toBeTruthy();
+});
+test('Gider formu ve Ayarlar', async () => {
+  await render(<ExpenseForm />);
+  expect(screen.getByText('Partnerim')).toBeTruthy();
+  await render(<Settings />);
+});
