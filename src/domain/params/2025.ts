@@ -19,6 +19,7 @@ export const P2025: TaxParams = {
   homeofficePerDay: 6,
   homeofficeMax: 1260,
   commutePerKm: 0.38,
+  commuteFirst20PerKm: 0.3,
   erststudiumMax: 6000,
   sparerPauschbetrag: 1000,
   abgeltungRate: 0.25,

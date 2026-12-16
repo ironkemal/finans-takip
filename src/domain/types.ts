@@ -30,6 +30,26 @@ export interface Profile {
 export type IncomeKind =
   | 'employment' | 'minijob' | 'werkstudent' | 'business' | 'ug_salary' | 'ug_dividend';
 
+/** Kullanıcının girdiği biçim: brüt/net ve aylık/yıllık. Formu aynen yeniden açabilmek için saklanır. */
+export interface IncomeEntry {
+  basis: 'gross' | 'net';
+  period: 'monthly' | 'yearly';
+  amountCents: Cents;
+}
+/** Bordrodan bilinen aylık kesintiler (hepsi isteğe bağlı; boşsa tahmin edilir). */
+export interface KnownDeductions {
+  kvPvMonthlyCents?: Cents; // Kranken- + Pflegeversicherung
+  rvAvMonthlyCents?: Cents; // Renten- + Arbeitslosenversicherung
+  taxMonthlyCents?: Cents; // Lohnsteuer + Soli + Kirchensteuer toplamı
+}
+/** Haftalık çalışma düzeni (ortalama): homeoffice ve işe gidiş günleri buradan yıla çevrilir. */
+export interface WorkPattern {
+  officeDaysPerWeek: number;
+  homeDaysPerWeek: number;
+  commuteKm: number; // tek yön, bilinmiyorsa 0
+  weeksPerYear: number; // varsayılan 46
+}
+
 export interface IncomeSource {
   id: string;
   kind: IncomeKind;
@@ -40,6 +60,11 @@ export interface IncomeSource {
   endDate?: string;
   withheldLohnsteuerYTDCents?: Cents;
   ugSalarySocialInsured?: boolean;
+  entry?: IncomeEntry;
+  deductions?: KnownDeductions;
+  netMonthlyCents?: Cents; // hesaplanmış/girilmiş aylık net (nakit akışında kullanılır)
+  weeklyHours?: number; // Werkstudent
+  workPattern?: WorkPattern;
   business?: {
     type: 'gewerbe' | 'freiberuf';
     expectedRevenueYearlyCents: Cents;

@@ -48,3 +48,17 @@ test('recurring ile eşleşmiş işlem çift sayılmaz', () => {
   const input = mk([tx('m', 50000, { source: 'sparkasse_csv', matchedRecurringId: 'r' })]);
   expect(monthlyCashflow(input, computeTax(input), 2026, 5).variable).toBe(0);
 });
+
+test('net girilmişse nakit akışında aynen kullanılır', () => {
+  const input = mk([]);
+  input.incomes = [{ id: 'j', kind: 'employment', label: 'Maaş', grossMonthlyCents: 500000, netMonthlyCents: 310000, startDate: '2026-01-01' }];
+  const cf = monthlyCashflow(input, computeTax(input), 2026, 5);
+  expect(cf.netIncome).toBe(310000);
+  expect(cf.remaining).toBe(310000 - 50000);
+});
+
+test('işe başlamadan önceki ay net 0', () => {
+  const input = mk([]);
+  input.incomes = [{ id: 'j', kind: 'employment', label: 'Maaş', grossMonthlyCents: 500000, netMonthlyCents: 310000, startDate: '2026-07-01' }];
+  expect(monthlyCashflow(input, computeTax(input), 2026, 5).netIncome).toBe(0);
+});

@@ -95,3 +95,45 @@ test('Klarna mutabakat kayıtları vergiye girmez', () => {
   const r = computeTax(input({ incomes: [job(50000)], transactions: [tx] }));
   expect(r.verlustausgleich).toBe(0);
 });
+
+test('çalışma düzeni: haftada 4 gün evden, 1 gün ofis (20 km) → homeoffice + yol Werbungskosten', () => {
+  const withPattern: IncomeSource = { ...job(50000), workPattern: { officeDaysPerWeek: 1, homeDaysPerWeek: 4, commuteKm: 20, weeksPerYear: 46 } };
+  const r = computeTax(input({ incomes: [withPattern] }));
+  const items = Object.fromEntries(r.werbungskosten.items.map((i) => [i.label, i.amount]));
+  expect(items.Homeoffice).toBe(1104); // 4 × 46 × 6 €
+  expect(items.Fahrtkosten).toBeCloseTo(46 * 20 * 0.38, 1); // 2026: ilk km'den 0,38
+  expect(r.werbungskosten.used).toBeGreaterThan(1230);
+});
+
+test('kilometre bilinmiyorsa yalnız homeoffice sayılır', () => {
+  const p: IncomeSource = { ...job(50000), workPattern: { officeDaysPerWeek: 1, homeDaysPerWeek: 4, commuteKm: 0, weeksPerYear: 46 } };
+  const r = computeTax(input({ incomes: [p] }));
+  expect(r.werbungskosten.items.some((i) => i.label === 'Fahrtkosten')).toBe(false);
+  expect(r.werbungskosten.items.some((i) => i.label === 'Homeoffice')).toBe(true);
+});
+
+test('Homeoffice-Pauschale yılda 1.260 € ile sınırlı', () => {
+  const p: IncomeSource = { ...job(50000), workPattern: { officeDaysPerWeek: 0, homeDaysPerWeek: 5, commuteKm: 0, weeksPerYear: 48 } };
+  const r = computeTax(input({ incomes: [p] }));
+  expect(r.werbungskosten.items.find((i) => i.label === 'Homeoffice')!.amount).toBe(1260);
+});
+
+test('2025: ilk 20 km 0,30 €', () => {
+  const p: IncomeSource = { ...job(50000), startDate: '2025-01-01', workPattern: { officeDaysPerWeek: 2, homeDaysPerWeek: 0, commuteKm: 10, weeksPerYear: 46 } };
+  const r = computeTax(input({ profile: { ...profile, taxYear: 2025 }, incomes: [p] }));
+  expect(r.werbungskosten.items.find((i) => i.label === 'Fahrtkosten')!.amount).toBeCloseTo(92 * 10 * 0.3, 1);
+});
+
+test('bordrodan bilinen vergi kesintisi tahminin yerine geçer', () => {
+  const known: IncomeSource = { ...job(50000), deductions: { taxMonthlyCents: 100000 } }; // 1.000 €/ay = 12.000 €/yıl
+  const r = computeTax(input({ incomes: [known] }));
+  expect(r.withheld.estimated).toBe(false);
+  expect(r.withheld.lohnsteuer).toBe(12000);
+  expect(r.refund).toBeGreaterThan(0); // 12.000 € kesilmiş, gerçek vergi çok daha düşük
+});
+
+test('bilinen sağlık sigortası tutarı Vorsorge ve sosyal toplamı değiştirir', () => {
+  const base = computeTax(input({ incomes: [job(50000)] }));
+  const known = computeTax(input({ incomes: [{ ...job(50000), deductions: { kvPvMonthlyCents: 60000 } }] }));
+  expect(known.social.total).toBeGreaterThan(base.social.total);
+});

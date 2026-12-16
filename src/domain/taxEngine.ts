@@ -2,11 +2,11 @@ import { t } from '../i18n';
 import { activeMonths, deductibleYearly, incomeYearly, yearlyAmount } from './annualize';
 import { deductibleCents } from './deductions';
 import { getParams } from './params';
-import { employeeSocial } from './social';
+import { estimateNet } from './netGross';
 import { churchTax, soli } from './surcharges';
 import { incomeTax, marginalRate } from './tariff';
 import { tradeTax } from './tradeTax';
-import type { Assignment, ExpenseCategory, TaxInput } from './types';
+import type { Assignment, ExpenseCategory, KnownDeductions, TaxInput } from './types';
 
 export interface TaxResult {
   year: number;
@@ -27,7 +27,7 @@ export interface TaxResult {
   gewerbe: { gewSt: number; anrechnung: number };
   abgeltung: { tax: number; soli: number; church: number };
   totalTax: number;
-  withheld: { lohnsteuer: number; estimated: boolean };
+  withheld: { lohnsteuer: number; estimated: boolean; bySource: Record<string, number> };
   refund: number; // >0 iade, <0 ödeme
   marginalRate: number;
   notes: string[];
@@ -36,6 +36,13 @@ export interface TaxResult {
 interface Item { label: string; amount: number; deductible: number; assignment: Assignment; category: ExpenseCategory }
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
+
+/** Aylık bilinen kesintileri, kaynak yıl içinde `months` ay aktifse orantılar (estimateNet ×12 ile yıllaştırır). */
+function scaleKnown(k: KnownDeductions | undefined, months: number): KnownDeductions | undefined {
+  if (!k) return undefined;
+  const f = (v: number | undefined) => (v === undefined ? undefined : Math.round((v * months) / 12));
+  return { kvPvMonthlyCents: f(k.kvPvMonthlyCents), rvAvMonthlyCents: f(k.rvAvMonthlyCents), taxMonthlyCents: f(k.taxMonthlyCents) };
+}
 const E = (c: number) => c / 100;
 
 export function computeTax(input: TaxInput): TaxResult {
@@ -70,7 +77,10 @@ export function computeTax(input: TaxInput): TaxResult {
   let withheld = 0, estimated = false;
   let hebesatz: number | undefined;
   const bySource: Record<string, number> = {};
+  const withheldBySource: Record<string, number> = {};
   let vorsorge = 0;
+  let homeDays = 0, hasPattern = false;
+  const commutes: { days: number; km: number }[] = [];
   const vorsorgeOf = (s: { rv: number; kv: number; pv: number }) => s.rv + s.kv * 0.96 + s.pv;
   const withholdingOn = (lst: number) =>
     lst + soli(lst, p, false) + (profile.churchMember ? churchTax(lst, profile.state, p) : 0);
@@ -85,16 +95,24 @@ export function computeTax(input: TaxInput): TaxResult {
     if (inc.kind === 'ug_dividend') { dividends += gross; continue; }
     if (inc.kind === 'minijob') continue; // çalışan için vergisiz
     empGross += gross;
-    const socKind = inc.kind === 'ug_salary' ? (inc.ugSalarySocialInsured ? 'employment' : 'business') : inc.kind;
-    const soc = employeeSocial(gross, socKind, profile, p);
-    bySource[inc.id] = soc.total;
-    socialTotal += soc.total;
-    vorsorge += vorsorgeOf(soc);
-    if (inc.withheldLohnsteuerYTDCents !== undefined) {
-      withheld += withholdingOn(E(inc.withheldLohnsteuerYTDCents));
-    } else if (gross > 0 && activeMonths(inc.startDate, inc.endDate, year) > 0) {
-      estimated = true;
-      withheld += withholdingOn(incomeTax(Math.max(0, gross - p.werbungskostenPauschale - p.sonderausgabenPauschale - vorsorgeOf(soc)), p, false));
+    const months = activeMonths(inc.startDate, inc.endDate, year);
+    const estKind = inc.kind === 'ug_salary' && inc.ugSalarySocialInsured ? 'employment' : inc.kind;
+    const e = estimateNet(gross, estKind, profile, p, scaleKnown(inc.deductions, months));
+    bySource[inc.id] = e.social;
+    socialTotal += e.social;
+    vorsorge += vorsorgeOf(e);
+    let w: number;
+    if (inc.deductions?.taxMonthlyCents !== undefined) w = e.tax; // bordrodan bilinen toplam kesinti
+    else if (inc.withheldLohnsteuerYTDCents !== undefined) w = withholdingOn(E(inc.withheldLohnsteuerYTDCents));
+    else if (gross > 0 && months > 0) { estimated = true; w = e.tax; }
+    else w = 0;
+    withheld += w;
+    withheldBySource[inc.id] = w;
+    if (inc.workPattern && months > 0 && inc.kind !== 'ug_salary') {
+      const weeks = (inc.workPattern.weeksPerYear * months) / 12;
+      homeDays += inc.workPattern.homeDaysPerWeek * weeks;
+      commutes.push({ days: inc.workPattern.officeDaysPerWeek * weeks, km: inc.workPattern.commuteKm });
+      hasPattern = true;
     }
   }
 
@@ -102,23 +120,26 @@ export function computeTax(input: TaxInput): TaxResult {
   let spouseEink = 0;
   if (married && profile.spouse?.employed) {
     const sg = E(profile.spouse.grossYearlyCents);
-    const ss = employeeSocial(sg, 'employment', profile, p);
+    const ss = estimateNet(sg, 'employment', { ...profile, churchMember: profile.spouse.churchMember }, p);
     spouseEink = Math.max(0, sg - p.werbungskostenPauschale);
-    socialTotal += ss.total;
+    socialTotal += ss.social;
     vorsorge += vorsorgeOf(ss);
     if (profile.spouse.withheldLohnsteuerCents > 0) {
       withheld += withholdingOn(E(profile.spouse.withheldLohnsteuerCents));
     } else if (sg > 0) {
       estimated = true;
-      withheld += withholdingOn(incomeTax(Math.max(0, sg - p.werbungskostenPauschale - p.sonderausgabenPauschale - vorsorgeOf(ss)), p, false));
+      withheld += ss.tax;
     }
   }
   if (married && estimated) notes.push(t('note.marriedWithholding'));
   if (estimated) notes.push(t('note.estimatedWithholding'));
 
   // ---- Werbungskosten (çalışan)
-  const homeoffice = Math.min(profile.homeofficeDays * p.homeofficePerDay, p.homeofficeMax);
-  const commute = profile.commuteKm * profile.commuteDays * p.commutePerKm;
+  const tieredKm = (km: number) => p.commuteFirst20PerKm * Math.min(km, 20) + p.commutePerKm * Math.max(0, km - 20);
+  const homeoffice = Math.min((hasPattern ? homeDays : profile.homeofficeDays) * p.homeofficePerDay, p.homeofficeMax);
+  const commute = hasPattern
+    ? commutes.reduce((a, c) => a + c.days * tieredKm(c.km), 0)
+    : profile.commuteDays * tieredKm(profile.commuteKm);
   const wkItems: { label: string; amount: number }[] = regular
     .filter((i) => i.assignment === 'employment' && i.deductible > 0)
     .map((i) => ({ label: i.label, amount: r2(i.deductible) }));
@@ -215,7 +236,7 @@ export function computeTax(input: TaxInput): TaxResult {
     gewerbe: { gewSt: f.tt.gewSt, anrechnung: f.anrechnung },
     abgeltung: { tax: abTax, soli: abSoli, church: abChurch },
     totalTax: r2(totalTax),
-    withheld: { lohnsteuer: r2(withheld), estimated },
+    withheld: { lohnsteuer: r2(withheld), estimated, bySource: withheldBySource },
     refund: r2(withheld - totalTax),
     marginalRate: marginal,
     notes,

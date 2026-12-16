@@ -35,12 +35,20 @@ function monthlyGross(i: IncomeSource, year: number, month: number): Cents {
 }
 
 export function monthlyCashflow(input: TaxInput, result: TaxResult, year: number, month: number): MonthlyCashflow {
-  // Tahmini net oran: (yıllık brüt − sosyal − vergi − GewSt) / yıllık brüt
-  const grossYear = input.incomes.reduce((a, i) => a + incomeYearly(i, year), 0) / 100;
-  const spouse = 0; // eşin geliri ortak nakit akışına dahil edilmez
-  const netYear = grossYear - result.social.total - result.totalTax - result.gewerbe.gewSt + spouse;
-  const ratio = grossYear > 0 ? Math.max(0, netYear / grossYear) : 0;
-  const netIncome = Math.round(input.incomes.reduce((a, i) => a + monthlyGross(i, year, month), 0) * ratio);
+  // Net'i kullanıcı girdiyse (veya bordrodan hesaplandıysa) aynen kullan; diğerleri için tahmini net oran.
+  const known = input.incomes.filter((i) => i.netMonthlyCents !== undefined);
+  const rest = input.incomes.filter((i) => i.netMonthlyCents === undefined);
+  const knownNet = known.reduce((a, i) => a + (activeInMonth(i.startDate, i.endDate, year, month) ? (i.netMonthlyCents as number) : 0), 0);
+
+  const grossRest = rest.reduce((a, i) => a + incomeYearly(i, year), 0) / 100;
+  const socialRest = rest.reduce((a, i) => a + (result.social.bySource[i.id] ?? 0), 0);
+  const withheldKnown = known.reduce((a, i) => a + (result.withheld.bySource[i.id] ?? 0), 0);
+  const extraTax = Math.max(0, result.totalTax - withheldKnown - rest.reduce((a, i) => a + (result.withheld.bySource[i.id] ?? 0), 0)) +
+    rest.reduce((a, i) => a + (result.withheld.bySource[i.id] ?? 0), 0) + result.gewerbe.gewSt;
+  const netRest = grossRest - socialRest - extraTax;
+  const ratio = grossRest > 0 ? Math.max(0, netRest / grossRest) : 0;
+  const restNet = rest.reduce((a, i) => a + monthlyGross(i, year, month), 0) * ratio;
+  const netIncome = Math.round(knownNet + restNet);
 
   const fixed = input.recurring.reduce((a, e) => a + monthlyEquivalent(e, year, month), 0);
 

@@ -19,6 +19,7 @@ export interface TaxParams {
   homeofficePerDay: number;
   homeofficeMax: number;
   commutePerKm: number;
+  commuteFirst20PerKm: number; // ilk 20 km için km başına (2025: 0,30; 2026: 0,38)
   erststudiumMax: number;
   sparerPauschbetrag: number;
   abgeltungRate: number;
