@@ -235,7 +235,7 @@ Kurallar: `employment`/`ug_salary`(sigortalıysa): KV = min(brüt, BBG_KV×12) �
 **Dosyalar:** `src/domain/tradeTax.ts`, test · **Üretir:** `tradeTax(profitEuro, hebesatzPct, p): { gewSt, messbetrag, anrechnung }`
 
 - [ ] Uygulama: `base = floor((profit − freibetrag)/100)*100` (≤0 → hepsi 0); `messbetrag = base × messzahl`; `gewSt = floor(messbetrag × hebesatz/100)`; `anrechnung = min(anrechnungFaktor × messbetrag, gewSt)`.
-- [ ] Test: kâr 60.000, Hebesatz 400 → base 35.500, messbetrag 1242.5, gewSt 4970, anrechnung 4970. Kâr 20.000 → 0.
+- [ ] Test: kâr 60.000, Hebesatz 400 → base 35.500, messbetrag 1242 (tam euroya aşağı, §14 GewStG), gewSt 4968, anrechnung 4968. Kâr 20.000 → 0.
 - [ ] Not: §35 mahsubu ayrıca o gelire düşen ESt payıyla sınırlıdır — `taxEngine`'de `min(anrechnung, est)` uygula.
 - [ ] commit.
 
@@ -289,7 +289,7 @@ Akış (spec §6): sosyal → employment Einkünfte (brüt − max(Pauschale, ge
   3. Öğrenci (erststudium), Werkstudent 15.000 €, studium masrafı 1.500 € → zvE < GFB, est 0, not "Erststudium masrafı bu yıl etkisiz, devredilmez".
   4. Zweitstudium aynı durum → `verlustvortrag > 0`.
   5. Evli, eş 0 gelir, 60.000 € → splitting true, est < bekar durum.
-  6. Gewerbe kâr 60.000 + maaş 50.000, Hebesatz 400 → gewSt 4970, anrechnung ≤ est.
+  6. Gewerbe kâr 60.000 + maaş 50.000, Hebesatz 400 → gewSt 4968, anrechnung ≤ est.
 - [ ] commit `feat(domain): yıllık vergi motoru`.
 
 ### Görev 9: Öneriler + nakit akışı + Klarna mutabakatı
