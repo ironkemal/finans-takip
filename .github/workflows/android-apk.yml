@@ -87,6 +87,16 @@ jobs:
             --out "$OUT" aligned.apk
           "$BT/apksigner" verify --verbose --print-certs "$OUT" | head -12
           echo "APK_FILE=$OUT" >> "$GITHUB_ENV"
+          {
+            echo "Telefondan bu sayfadaki APK dosyasını indirip kurabilirsin."
+            echo
+            echo "- Dosya boyutu: $(stat -c %s "$OUT") bayt (indirme bu boyutta bitmeli; daha küçükse yarım inmiştir)"
+            echo "- SHA-256: $(sha256sum "$OUT" | cut -d' ' -f1)"
+            echo "- İmza anahtarı kaynağı: $KS_SOURCE. 'generated' ise anahtar ilk kez üretildi; kalıcı olması için"
+            echo "  ANDROID_KEYSTORE_BASE64 secret'ı ekle (Play Store'a çıkmadan önce şart)."
+            echo
+            echo "Kurulmazsa: indirmeyi tekrarla; eski sürümü kaldırıp yeniden kurmayı dene."
+          } > release-notes.md
 
       - name: Release olarak yayımla
         uses: softprops/action-gh-release@v2
@@ -95,7 +105,4 @@ jobs:
           name: Finans Takip APK #${{ github.run_number }}
           prerelease: true
           files: ${{ env.APK_FILE }}
-          body: |
-            Telefondan bu sayfadaki APK dosyasını indirip kurabilirsin.
-            İmza anahtarı kaynağı: ${{ env.KS_SOURCE }}. `generated` ise anahtar ilk kez üretildi; kalıcı olması için
-            ANDROID_KEYSTORE_BASE64 secret'ı ekle (Play Store'a çıkmadan önce şart).
+          body_path: release-notes.md
