@@ -4,7 +4,10 @@ import {
   type KeyboardTypeOptions, type StyleProp, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { fmt, type Cents } from '../domain/money';
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import { t } from '../i18n';
+import { dateToIso, formatDateDe, isIsoDate } from '../domain/dates';
+import { centsToInput, fmt, formatAmountInput, parseAmountInput, type Cents } from '../domain/money';
 import { radius, serif, space, useTheme } from './theme';
 
 export function Screen({ children, scroll = true, bottomPad = space.xxl }: { children: ReactNode; scroll?: boolean; bottomPad?: number }) {
@@ -106,48 +109,94 @@ export function FieldLabel({ label, info }: { label: string; info?: string }) {
   );
 }
 
-export function Field({ label, value, onChangeText, keyboardType, placeholder, info, hint, autoFocus }: {
+export function Field({ label, value, onChangeText, keyboardType, placeholder, info, hint, autoFocus, suffix }: {
   label: string; value: string; onChangeText: (s: string) => void; keyboardType?: KeyboardTypeOptions;
-  placeholder?: string; info?: string; hint?: string; autoFocus?: boolean;
+  placeholder?: string; info?: string; hint?: string; autoFocus?: boolean; suffix?: string;
 }) {
   const c = useTheme();
   return (
     <View style={{ gap: 6 }}>
       <FieldLabel label={label} info={info} />
-      <TextInput
-        value={value} onChangeText={onChangeText} keyboardType={keyboardType} placeholder={placeholder} autoFocus={autoFocus}
-        placeholderTextColor={c.muted}
-        style={{ backgroundColor: c.card, borderWidth: 1, borderColor: c.line, borderRadius: radius.md,
-          paddingHorizontal: space.md, paddingVertical: 12, fontSize: 16, color: c.ink }}
-      />
+      <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: c.card, borderWidth: 1, borderColor: c.line,
+        borderRadius: radius.md, paddingHorizontal: space.md }}>
+        <TextInput
+          value={value} onChangeText={onChangeText} keyboardType={keyboardType} placeholder={placeholder} autoFocus={autoFocus}
+          placeholderTextColor={c.muted}
+          style={{ flex: 1, paddingVertical: 12, fontSize: 16, color: c.ink }}
+        />
+        {suffix ? <Text style={{ color: c.muted, fontSize: 16, marginLeft: space.sm }}>{suffix}</Text> : null}
+      </View>
       {hint ? <Txt variant="muted">{hint}</Txt> : null}
     </View>
   );
 }
 
-/** "12,50" / "12.50" → cent; boş/geçersiz → undefined. */
-export function parseMoneyInput(s: string): Cents | undefined {
-  const n = Number(s.trim().replace(/\s/g, '').replace(',', '.'));
-  return s.trim() === '' || !Number.isFinite(n) ? undefined : Math.round(n * 100);
-}
-
-export function MoneyField({ label, cents, onChange, info, hint, placeholder, autoFocus }: {
-  label: string; cents: Cents | undefined; onChange: (c: Cents | undefined) => void; info?: string; hint?: string; placeholder?: string; autoFocus?: boolean;
+/** Para alanı: yazarken 1.234,56 biçimine çevirir; € eki gösterir. */
+export function MoneyField({ label, cents, onChange, info, hint, placeholder, autoFocus, suffix = '€' }: {
+  label: string; cents: Cents | undefined; onChange: (c: Cents | undefined) => void; info?: string; hint?: string;
+  placeholder?: string; autoFocus?: boolean; suffix?: string;
 }) {
-  const [text, setText] = useState(cents === undefined ? '' : String(cents / 100).replace('.', ','));
+  const [text, setText] = useState(centsToInput(cents));
   return (
-    <Field label={label} info={info} hint={hint} placeholder={placeholder ?? '0,00'} keyboardType="decimal-pad" value={text} autoFocus={autoFocus}
-      onChangeText={(s) => { setText(s); onChange(parseMoneyInput(s)); }} />
+    <Field label={label} info={info} hint={hint} placeholder={placeholder ?? '0,00'} keyboardType="decimal-pad" value={text}
+      autoFocus={autoFocus} suffix={suffix}
+      onChangeText={(raw) => { const f = formatAmountInput(raw); setText(f); onChange(parseAmountInput(f)); }} />
   );
 }
 
-export function NumberField({ label, value, onChange, info, hint }: {
-  label: string; value: number; onChange: (n: number) => void; info?: string; hint?: string;
+/** Sayı alanı (gün, km, yüzde): virgüllü ondalık destekler. */
+export function NumberField({ label, value, onChange, info, hint, suffix, decimals = 1 }: {
+  label: string; value: number; onChange: (n: number) => void; info?: string; hint?: string; suffix?: string; decimals?: number;
 }) {
-  const [text, setText] = useState(String(value));
+  const [text, setText] = useState(value === 0 ? '' : centsToInput(Math.round(value * 100)));
   return (
-    <Field label={label} info={info} hint={hint} keyboardType="decimal-pad" value={text}
-      onChangeText={(s) => { setText(s); const n = Number(s.replace(',', '.')); onChange(Number.isFinite(n) ? n : 0); }} />
+    <Field label={label} info={info} hint={hint} suffix={suffix} placeholder="0" keyboardType="decimal-pad" value={text}
+      onChangeText={(raw) => { const f = formatAmountInput(raw, decimals); setText(f); onChange((parseAmountInput(f) ?? 0) / 100); }} />
+  );
+}
+
+/** Android tarih seçici; değer ISO ("2026-12-16"), boş = seçilmedi. */
+export function DateField({ label, value, onChange, optional, info, hint }: {
+  label: string; value: string; onChange: (iso: string) => void; optional?: boolean; info?: string; hint?: string;
+}) {
+  const c = useTheme();
+  const open = () => {
+    const initial = isIsoDate(value) ? new Date(`${value}T12:00:00`) : new Date();
+    DateTimePickerAndroid.open({
+      value: initial, mode: 'date',
+      onChange: (e, d) => { if (e.type === 'set' && d) onChange(dateToIso(d)); },
+    });
+  };
+  return (
+    <View style={{ gap: 6 }}>
+      <FieldLabel label={label} info={info} />
+      <View style={{ flexDirection: 'row', gap: space.sm }}>
+        <Pressable onPress={open} accessibilityRole="button" style={{ flex: 1, backgroundColor: c.card, borderWidth: 1, borderColor: c.line,
+          borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: 12 }}>
+          <Text style={{ fontSize: 16, color: value ? c.ink : c.muted }}>{value ? formatDateDe(value) : t('date.pick')}</Text>
+        </Pressable>
+        {optional && value ? (
+          <Pressable onPress={() => onChange('')} accessibilityLabel={t('date.clear')} style={{ justifyContent: 'center', paddingHorizontal: space.md }}>
+            <Text style={{ color: c.muted, fontSize: 18 }}>✕</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {hint ? <Txt variant="muted">{hint}</Txt> : null}
+    </View>
+  );
+}
+
+/** İsteğe bağlı bölüm: varsayılan kapalı. */
+export function Collapsible({ title, children, startOpen = false }: { title: string; children: ReactNode; startOpen?: boolean }) {
+  const c = useTheme();
+  const [open, setOpen] = useState(startOpen);
+  return (
+    <View style={{ gap: space.md }}>
+      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+        <Text style={{ color: c.accent, fontWeight: '700', fontSize: 15 }}>{open ? '▾' : '▸'} {title}</Text>
+      </Pressable>
+      {open ? <View style={{ gap: space.md }}>{children}</View> : null}
+    </View>
   );
 }
 

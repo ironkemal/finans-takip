@@ -8,7 +8,7 @@ import type { Cents } from '../src/domain/money';
 import type { ExpenseCategory } from '../src/domain/types';
 import { t } from '../src/i18n';
 import { useTaxInput } from '../src/state/useTaxInput';
-import { Button, Chips, Field, FieldLabel, MoneyField, Screen, Txt } from '../src/ui/kit';
+import { Button, Chips, DateField, Field, FieldLabel, MoneyField, Screen, Txt } from '../src/ui/kit';
 import { categoryOptions } from '../src/ui/options';
 import { space } from '../src/ui/theme';
 
@@ -40,8 +40,7 @@ export default function QuickAdd() {
         <Chips options={categoryOptions()} value={category} onChange={setCategory} />
         <Chips options={[{ value: 'klarna' as const, label: t('exp.klarnaSource') }, { value: 'manual' as const, label: t('exp.cashSource') }]}
           value={source} onChange={setSource} />
-        <Field label={t('exp.date')} value={date} onChangeText={setDate} keyboardType="numbers-and-punctuation"
-          hint={isIsoDate(date) ? undefined : t('inc.dateBad')} />
+        <DateField label={t('exp.date')} value={date} onChange={setDate} />
         <Field label={t('exp.note')} value={note} onChangeText={setNote} />
         <Button title={t('exp.quickSave')} onPress={save} disabled={!valid} />
         <Button variant="ghost" title={t('common.cancel')} onPress={() => router.back()} />

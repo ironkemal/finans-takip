@@ -9,7 +9,7 @@ import { computeTax } from '../src/domain/taxEngine';
 import type { Assignment, ExpenseCategory, RecurringExpense } from '../src/domain/types';
 import { t } from '../src/i18n';
 import { useTaxData, useTaxInput } from '../src/state/useTaxInput';
-import { Banner, Button, Chips, Field, FieldLabel, MoneyField, NumberField, Screen, Txt } from '../src/ui/kit';
+import { Banner, Button, Chips, DateField, Field, FieldLabel, MoneyField, NumberField, Screen, Txt } from '../src/ui/kit';
 import { assignmentOptions, categoryOptions } from '../src/ui/options';
 import { space } from '../src/ui/theme';
 
@@ -76,13 +76,13 @@ export default function ExpenseForm() {
           { value: 'monthly' as const, label: t('exp.interval.monthly') },
           { value: 'quarterly' as const, label: t('exp.interval.quarterly') },
           { value: 'yearly' as const, label: t('exp.interval.yearly') }]} value={interval} onChange={setInterval} />
-        <Field label={t('exp.start')} value={start} onChangeText={setStart} keyboardType="numbers-and-punctuation" hint={startOk ? undefined : t('inc.dateBad')} />
-        <Field label={t('exp.end')} value={end} onChangeText={setEnd} keyboardType="numbers-and-punctuation" hint={endOk ? undefined : t('inc.dateBad')} />
+        <DateField label={t('exp.start')} value={start} onChange={setStart} />
+        <DateField label={t('exp.end')} value={end} onChange={setEnd} optional />
         <FieldLabel label={t('exp.category')} info={DEDUCTION_RULES[category].hintTr} />
         <Chips options={categoryOptions()} value={category} onChange={pickCategory} />
         <FieldLabel label={t('exp.assignment')} info={t('exp.assignmentInfo')} />
         <Chips options={assignmentOptions()} value={assignment} onChange={setAssignment} />
-        {assignment !== 'private' ? <NumberField key={`${category}-share`} label={t('exp.share')} value={share} onChange={setShare} info={t('exp.shareInfo')} /> : null}
+        {assignment !== 'private' ? <NumberField key={`${category}-share`} label={t('exp.share')} value={share} onChange={setShare} info={t('exp.shareInfo')} suffix="%" decimals={0} /> : null}
         <FieldLabel label={t('exp.paidVia')} />
         <Chips options={[
           { value: 'sparkasse' as const, label: t('exp.via.sparkasse') },

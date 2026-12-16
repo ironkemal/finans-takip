@@ -3,7 +3,7 @@ import type { TaxParams } from './params';
 import { employeeSocial } from './social';
 import { churchTax, soli } from './surcharges';
 import { incomeTax } from './tariff';
-import type { IncomeEntry, IncomeKind, KnownDeductions, Profile } from './types';
+import type { IncomeEntry, IncomeKind, IncomeSource, KnownDeductions, Profile } from './types';
 
 /** Yıllık euro cinsinden brüt → net ayrıştırması (çalışan perspektifi). */
 export interface NetEstimate {
@@ -104,4 +104,12 @@ export function resolveIncome(
     socialMonthlyCents: mc(e.social),
     taxMonthlyCents: mc(e.tax),
   };
+}
+
+/** Girişi (entry) olan bir geliri güncel profile göre yeniden çözer: brüt, net alanları tazelenir. */
+export function withResolved(inc: IncomeSource, profile: Profile, p: TaxParams): IncomeSource {
+  if (!inc.entry || inc.kind === 'business') return inc;
+  const r = resolveIncome(inc.kind, profile, p, inc.entry, inc.deductions, inc.ugSalarySocialInsured);
+  if (inc.kind === 'ug_dividend') return { ...inc, grossYearlyCents: r.grossYearlyCents };
+  return { ...inc, grossMonthlyCents: r.grossMonthlyCents, netMonthlyCents: r.netMonthlyCents };
 }

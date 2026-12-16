@@ -4,6 +4,8 @@ import { createStore } from 'zustand/vanilla';
 import { getRepos } from '../db/client';
 import type { Repos } from '../db/repos';
 import { advise, type Advice } from '../domain/advice';
+import { withResolved } from '../domain/netGross';
+import { getParams } from '../domain/params';
 import { computeTax, type TaxResult } from '../domain/taxEngine';
 import type { IncomeSource, Profile, RecurringExpense, TaxInput, Transaction } from '../domain/types';
 
@@ -55,7 +57,14 @@ export function createTaxStore(repos: () => Repos) {
     return {
       loaded: false, profile: null, incomes: [], recurring: [], transactions: [], result: null, advice: [],
       load: refresh,
-      saveProfile: (p) => { repos().saveProfile(p); refresh(); },
+      saveProfile: (p) => {
+        const r = repos();
+        r.saveProfile(p);
+        // Eyalet/kilise/çocuk değişince net↔brüt çözümlerini tazele.
+        const { params } = getParams(p.taxYear);
+        for (const inc of r.listIncomes()) if (inc.entry) r.upsertIncome(withResolved(inc, p, params));
+        refresh();
+      },
       upsertIncome: (i) => { repos().upsertIncome(i); refresh(); },
       deleteIncome: (id) => { repos().deleteIncome(id); refresh(); },
       upsertRecurring: (e) => { repos().upsertRecurring(e); refresh(); },

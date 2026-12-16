@@ -8,7 +8,7 @@ import { Button, Screen, Txt } from '../src/ui/kit';
 export default function IncomeFormScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const incomes = useTaxInput((s) => s.incomes);
-  const year = useTaxInput((s) => s.profile?.taxYear ?? new Date().getFullYear());
+  const profile = useTaxInput((s) => s.profile);
   const upsert = useTaxInput((s) => s.upsertIncome);
   const del = useTaxInput((s) => s.deleteIncome);
   const initial = id ? incomes.find((i) => i.id === id) : undefined;
@@ -22,8 +22,10 @@ export default function IncomeFormScreen() {
   return (
     <Screen>
       <Txt variant="title">{initial ? t('inc.editTitle') : t('inc.new')}</Txt>
-      <IncomeForm key={id ?? 'new'} initial={initial} taxYear={year}
-        onSave={(i) => { upsert(i); router.back(); }} onCancel={() => router.back()} />
+      {profile ? (
+        <IncomeForm key={id ?? 'new'} initial={initial} profile={profile}
+          onSave={(i) => { upsert(i); router.back(); }} onCancel={() => router.back()} />
+      ) : <Txt variant="muted">{t('inc.noState')}</Txt>}
       {initial ? <Button variant="danger" title={t('common.delete')} onPress={confirmDelete} /> : null}
     </Screen>
   );

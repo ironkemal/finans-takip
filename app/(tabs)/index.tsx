@@ -37,6 +37,7 @@ export default function Home() {
 
   if (!input || !result || !cf) return <Screen><Txt>{t('home.setup')}</Txt></Screen>;
   const max = Math.max(cf.netIncome, cf.fixed + cf.variable, 1);
+  const noIncome = input.incomes.length === 0;
   const showKlarna = cf.klarna.settlements > 0 || cf.klarna.itemized > 0;
 
   return (
@@ -46,6 +47,14 @@ export default function Home() {
         <Txt variant="label">{MONTHS_TR[month - 1]} {year}</Txt>
         <Pressable onPress={() => setMonth(month === 12 ? 1 : month + 1)} hitSlop={12}><Txt variant="h2">›</Txt></Pressable>
       </View>
+
+      {noIncome ? (
+        <Card onPress={() => router.push('/income-form')}>
+          <Txt variant="h2">{t('home.addIncomeTitle')}</Txt>
+          <Txt variant="muted">{t('home.addIncomeBody')}</Txt>
+          <Button title={t('wiz.s4.add')} onPress={() => router.push('/income-form')} />
+        </Card>
+      ) : null}
 
       <Card style={{ backgroundColor: c.accentSoft, alignItems: 'flex-start' }}>
         <Txt variant="label">{t('home.remaining')}</Txt>

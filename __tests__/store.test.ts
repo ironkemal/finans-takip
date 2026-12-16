@@ -29,3 +29,18 @@ test('veri kapatıp açınca kalır (yeni store aynı depodan okur)', () => {
   again.getState().load();
   expect(again.getState().profile!.state).toBe('NW');
 });
+
+test('profil değişince net girişli gelirin brütü yeniden hesaplanır', () => {
+  const repos = createRepos(memoryDb());
+  const s = createTaxStore(() => repos);
+  s.getState().saveProfile(profile);
+  s.getState().upsertIncome({ id: 'j', kind: 'employment', label: 'Maaş', startDate: '2026-01-01',
+    entry: { basis: 'net', period: 'monthly', amountCents: 300000 }, grossMonthlyCents: 1, netMonthlyCents: 1 });
+  s.getState().saveProfile(profile); // tetikle
+  const before = s.getState().incomes[0];
+  expect(before.netMonthlyCents).toBeGreaterThan(299000);
+  s.getState().saveProfile({ ...profile, churchMember: true });
+  const after = s.getState().incomes[0];
+  expect(after.netMonthlyCents).toBeGreaterThan(299000); // net sabit kalır
+  expect(after.grossMonthlyCents!).toBeGreaterThan(before.grossMonthlyCents!); // kilise vergisi → daha yüksek brüt
+});
