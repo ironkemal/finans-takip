@@ -15,7 +15,7 @@ expo-file-system, papaparse (CSV), zustand (UI durumu), jest-expo, @testing-libr
 
 **Spec:** `docs/specs/2026-12-16-finans-takip-design.md` — önce onu oku.
 
-**Durum:** Görev 1–9 tamamlandı (testler yeşil). Sıradaki: Görev 10.
+**Durum:** Görev 1–10 tamamlandı (testler yeşil). Sıradaki: Görev 11 (veritabanı).
 
 ## Genel kısıtlar
 

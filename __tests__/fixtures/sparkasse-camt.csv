@@ -1,0 +1,6 @@
+"Auftragskonto";"Buchungstag";"Valutadatum";"Buchungstext";"Verwendungszweck";"Glaeubiger ID";"Mandatsreferenz";"Kundenreferenz (End-to-End)";"Sammlerreferenz";"Lastschrift Ursprungsbetrag";"Auslagenersatz Ruecklastschrift";"Beguenstigter/Zahlungspflichtiger";"IBAN";"BIC";"Betrag";"Waehrung";"Info"
+"DE00123456780000000000";"03.12.26";"03.12.26";"LASTSCHRIFT";"Klarna Rechnung 12345";"DE46ZZZ00000000000";"M1";"";"";"";"";"Klarna Bank AB";"DE00";"KLRNDE";"-100,00";"EUR";"Umsatz gebucht"
+"DE00123456780000000000";"01.12.26";"01.12.26";"GUTSCHRIFT";"Gehalt Dezember";"";"";"";"";"";"";"Arbeitgeber GmbH";"DE11";"BIC";"3.200,50";"EUR";"Umsatz gebucht"
+"DE00123456780000000000";"02.12.26";"02.12.26";"DAUERAUFTRAG";"Miete Dezember";"";"";"";"";"";"";"Vermieter Müller";"DE22";"BIC";"-1.234,56";"EUR";"Umsatz gebucht"
+"DE00123456780000000000";"05.12.26";"05.12.26";"KARTENZAHLUNG";"REWE Markt 4711";"";"";"";"";"";"";"REWE";"";"";"-42,17";"EUR";"Umsatz gebucht"
+"DE00123456780000000000";"07.12.26";"07.12.26";"LASTSCHRIFT";"Mobilfunk Rechnung";"";"";"";"";"";"";"Telekom Deutschland GmbH";"DE33";"BIC";"-39,95";"EUR";"Umsatz gebucht"
