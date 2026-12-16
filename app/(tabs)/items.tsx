@@ -6,6 +6,8 @@ import { t } from '../../src/i18n';
 import { MONTHS_TR } from '../../src/i18n/months';
 import type { TrKey } from '../../src/i18n/tr';
 import { useTaxInput } from '../../src/state/useTaxInput';
+import { MoneyText } from '../../src/ui/kit';
+import { fmtRound } from '../../src/domain/money';
 import { Button, Card, Chips, Row, Screen, Txt } from '../../src/ui/kit';
 import { categoryLabel } from '../../src/ui/options';
 import { space, useTheme } from '../../src/ui/theme';
@@ -30,10 +32,15 @@ function Fixed() {
 
 function Spending() {
   const c = useTheme();
-  const year = useTaxInput((s) => s.profile?.taxYear ?? new Date().getFullYear());
+  const [year, setYear] = useState(new Date().getFullYear());
   const all = useTaxInput((s) => s.transactions);
   const del = useTaxInput((s) => s.deleteTransaction);
-  const [month, setMonth] = useState(() => (new Date().getFullYear() === year ? new Date().getMonth() + 1 : 12));
+  const [month, setMonthRaw] = useState(() => new Date().getMonth() + 1);
+  const setMonth = (m: number) => {
+    if (m === 12 && month === 1) setYear(year - 1);
+    if (m === 1 && month === 12) setYear(year + 1);
+    setMonthRaw(m);
+  };
   const prefix = `${year}-${String(month).padStart(2, '0')}`;
   const list = useMemo(() => all.filter((x) => x.date.startsWith(prefix)), [all, prefix]);
   const total = list.filter((x) => !x.isKlarnaSettlement && !x.matchedRecurringId).reduce((a, x) => a + x.amountCents, 0);
@@ -66,14 +73,33 @@ function Spending() {
   );
 }
 
-export default function Expenses() {
-  const [tab, setTab] = useState<'fixed' | 'spending'>('fixed');
+function Incomes() {
+  const incomes = useTaxInput((s) => s.incomes);
+  const hasPartner = useTaxInput((s) => !!s.profile?.partner);
+  return (
+    <View style={{ gap: space.md }}>
+      {incomes.length === 0 ? <Txt variant="muted">{t('inc.none')}</Txt> : null}
+      {incomes.map((i) => (
+        <Card key={i.id} onPress={() => router.push({ pathname: '/income-form', params: { id: i.id } })}>
+          <Row left={<Txt variant="h2">{i.label}</Txt>} right={i.netMonthlyCents ? <MoneyText cents={i.netMonthlyCents} size={18} /> : null} />
+          <Txt variant="muted">{t(`inc.kind.${i.kind}` as TrKey)}{hasPartner ? ` · ${i.owner === 'partner' ? t('items.partner') : t('items.mine')}` : ''}
+            {i.grossMonthlyCents ? ` · ${t('amt.basis.gross')} ${fmtRound(i.grossMonthlyCents)}${t('common.perMonth')}` : ''}
+            {i.startDate ? ` · ${i.startDate.slice(8, 10)}.${i.startDate.slice(5, 7)}.${i.startDate.slice(0, 4)}` : ''}</Txt>
+        </Card>
+      ))}
+      <Button title={t('wiz.s4.add')} onPress={() => router.push('/income-form')} />
+    </View>
+  );
+}
+
+export default function Items() {
+  const [tab, setTab] = useState<'incomes' | 'fixed' | 'spending'>('incomes');
   return (
     <Screen>
-      <Txt variant="title">{t('tab.expenses')}</Txt>
-      <Chips options={[{ value: 'fixed' as const, label: t('exp.tab.fixed') }, { value: 'spending' as const, label: t('exp.tab.spending') }]}
-        value={tab} onChange={setTab} />
-      {tab === 'fixed' ? <Fixed /> : <Spending />}
+      <Txt variant="title">{t('items.title')}</Txt>
+      <Chips options={[{ value: 'incomes' as const, label: t('items.incomes') }, { value: 'fixed' as const, label: t('items.fixed') },
+        { value: 'spending' as const, label: t('items.spending') }]} value={tab} onChange={setTab} />
+      {tab === 'incomes' ? <Incomes /> : tab === 'fixed' ? <Fixed /> : <Spending />}
     </Screen>
   );
 }

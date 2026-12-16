@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { Alert } from 'react-native';
-import { t } from '../../src/i18n';
-import { useTaxInput } from '../../src/state/useTaxInput';
-import { Button, Card, Screen, Txt } from '../../src/ui/kit';
+import { t } from '../src/i18n';
+import { useTaxInput } from '../src/state/useTaxInput';
+import { Button, Card, Screen, Txt } from '../src/ui/kit';
 
 export default function Settings() {
   const reset = useTaxInput((s) => s.resetAll);
@@ -24,6 +24,7 @@ export default function Settings() {
         <Txt variant="muted">{t('set.about')}</Txt>
       </Card>
       <Button variant="danger" title={t('set.delete')} onPress={confirmReset} />
+      <Button variant="ghost" title={t('common.back')} onPress={() => router.back()} />
     </Screen>
   );
 }

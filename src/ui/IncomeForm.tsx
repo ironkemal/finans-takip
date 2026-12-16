@@ -2,18 +2,20 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { isIsoDate } from '../domain/dates';
 import { fmtRound, type Cents } from '../domain/money';
-import { withResolved } from '../domain/netGross';
+import { ctxFor, hourlyToMonthlyCents, referenceMonth, withResolved } from '../domain/netGross';
+import { todayIso } from '../domain/dates';
 import { getParams } from '../domain/params';
-import type { IncomeKind, IncomeSource, KnownDeductions, WorkPattern } from '../domain/types';
+import type { IncomeKind, IncomeSource, KnownDeductions, Owner, WorkPattern } from '../domain/types';
 import { t } from '../i18n';
 import type { TrKey } from '../i18n/tr';
 import { newId } from '../db/id';
 import type { Profile } from '../domain/types';
-import { AmountFields, type AmountState } from './AmountFields';
+import { AmountFields, breakdownText, type AmountState } from './AmountFields';
+import { estimateNetMonthly } from '../domain/netGross';
 import { Banner, Button, Chips, Collapsible, DateField, Field, FieldLabel, MoneyField, NumberField, ToggleRow, Txt } from './kit';
 import { space } from './theme';
 
-const KINDS: IncomeKind[] = ['employment', 'werkstudent', 'minijob', 'business', 'ug_salary', 'ug_dividend'];
+const KINDS: IncomeKind[] = ['employment', 'werkstudent', 'minijob', 'business', 'ug_salary', 'ug_dividend', 'benefit', 'other'];
 const DAYS = [0, 1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }));
 
 const defaultAmount = (kind: IncomeKind): AmountState => {
@@ -21,13 +23,14 @@ const defaultAmount = (kind: IncomeKind): AmountState => {
     case 'minijob': return { basis: 'gross', period: 'monthly', amountCents: undefined };
     case 'business': return { basis: 'gross', period: 'monthly', amountCents: undefined };
     case 'ug_dividend': return { basis: 'gross', period: 'yearly', amountCents: undefined };
+    case 'benefit': case 'other': return { basis: 'net', period: 'monthly', amountCents: undefined };
     default: return { basis: 'net', period: 'monthly', amountCents: undefined };
   }
 };
 
 const startLabel = (kind: IncomeKind) =>
   kind === 'business' ? t('inc.start.business') : kind === 'minijob' ? t('inc.start.minijob')
-    : kind === 'ug_salary' ? t('inc.start.ug') : t('inc.start.employment');
+    : kind === 'ug_salary' ? t('inc.start.ug') : kind === 'benefit' ? t('inc.start.benefit') : t('inc.start.employment');
 
 function initialAmount(i: IncomeSource): AmountState {
   if (i.entry) return { ...i.entry };
@@ -36,11 +39,16 @@ function initialAmount(i: IncomeSource): AmountState {
   return { basis: 'gross', period: 'monthly', amountCents: i.grossMonthlyCents };
 }
 
-export function IncomeForm({ initial, profile, onSave, onCancel }: {
-  initial?: IncomeSource; profile: Profile; onSave: (i: IncomeSource) => void; onCancel?: () => void;
+export function IncomeForm({ initial, profile, owner: ownerProp, onSave, onCancel }: {
+  initial?: IncomeSource; profile: Profile; owner?: Owner; onSave: (i: IncomeSource) => void; onCancel?: () => void;
 }) {
   const year = profile.taxYear;
   const { params } = getParams(year);
+  const [owner, setOwner] = useState<Owner>(initial?.owner ?? ownerProp ?? 'self');
+  const [secondary, setSecondary] = useState(initial?.secondaryJob ?? false);
+  const [rvExempt, setRvExempt] = useState(initial?.minijobRvExempt ?? false);
+  const [hourly, setHourly] = useState(initial?.hourlyRateCents !== undefined);
+  const [rate, setRate] = useState<Cents | undefined>(initial?.hourlyRateCents);
 
   const [kind, setKind] = useState<IncomeKind>(initial?.kind ?? 'employment');
   const [amount, setAmount] = useState<AmountState>(initial ? initialAmount(initial) : defaultAmount('employment'));
@@ -71,19 +79,36 @@ export function IncomeForm({ initial, profile, onSave, onCancel }: {
     return { kvPvMonthlyCents: kvPv, rvAvMonthlyCents: rvAv, taxMonthlyCents: tax };
   }, [isEmployee, kvPv, rvAv, tax]);
 
+  const ctx = useMemo(() => ctxFor(profile, params, referenceMonth({ startDate: start, endDate: end || undefined }, year, todayIso().slice(0, 7)),
+    { owner, secondaryJob: secondary, deductions: known, ugSalarySocialInsured: ugInsured, minijobRvExempt: rvExempt }),
+  [profile, params, start, end, year, owner, secondary, known, ugInsured, rvExempt]);
+
+  const canHourly = kind === 'werkstudent' || kind === 'employment' || kind === 'minijob';
+  const useHourly = canHourly && hourly;
+  const hourlyGross = useHourly && rate !== undefined && rate > 0 && hours > 0 ? hourlyToMonthlyCents(rate, hours) : undefined;
+  const hourlyEst = useMemo(() => (hourlyGross ? estimateNetMonthly(hourlyGross / 100, kind, ctx) : null), [hourlyGross, kind, ctx]);
+
   const needsDates = kind !== 'ug_dividend';
   const startOk = !needsDates || isIsoDate(start);
   const endOk = end === '' || isIsoDate(end);
-  const valid = amount.amountCents !== undefined && amount.amountCents > 0 && startOk && endOk && !!profile.state;
+  const amountOk = useHourly ? hourlyGross !== undefined : amount.amountCents !== undefined && amount.amountCents > 0;
+  const valid = amountOk && startOk && endOk && !!profile.state;
 
   const save = () => {
-    if (!valid || amount.amountCents === undefined) return;
+    if (!valid) return;
     const base: IncomeSource = {
-      id: initial?.id ?? newId(), kind, label: label.trim() || t(`inc.kind.${kind}` as TrKey),
+      id: initial?.id ?? newId(), kind, label: label.trim() || t(`inc.kind.${kind}` as TrKey), owner,
       startDate: needsDates ? start : `${year}-01-01`, endDate: needsDates && end !== '' ? end : undefined,
-      entry: { basis: amount.basis, period: amount.period, amountCents: amount.amountCents },
     };
-    if (kind === 'business') {
+    if (useHourly) {
+      base.hourlyRateCents = rate;
+      base.weeklyHours = hours;
+    } else if (amount.amountCents !== undefined) {
+      base.entry = { basis: amount.basis, period: amount.period, amountCents: amount.amountCents };
+    }
+    if (kind === 'employment') base.secondaryJob = secondary || undefined;
+    if (kind === 'minijob') base.minijobRvExempt = rvExempt || undefined;
+    if (kind === 'business' && amount.amountCents !== undefined) {
       const yearly = amount.period === 'monthly' ? amount.amountCents * 12 : amount.amountCents;
       base.business = { type: bizType, expectedRevenueYearlyCents: yearly, hebesatzPct: hebesatz,
         kleinunternehmer: klein, previousYearRevenueCents: prevRev ?? 0 };
@@ -97,7 +122,7 @@ export function IncomeForm({ initial, profile, onSave, onCancel }: {
       const wp: WorkPattern = { officeDaysPerWeek: office, homeDaysPerWeek: home, commuteKm: km, weeksPerYear: weeks };
       base.workPattern = wp;
     }
-    onSave(withResolved(base, profile, params));
+    onSave(withResolved(base, profile, params, todayIso().slice(0, 7)));
   };
 
   const revenueLabel = amount.period === 'monthly' ? t('inc.revenue.monthly') : t('inc.revenue.yearly');
@@ -107,8 +132,24 @@ export function IncomeForm({ initial, profile, onSave, onCancel }: {
 
   return (
     <View style={{ gap: space.md }}>
+      {profile.partner && !initial ? (
+        <View style={{ gap: space.sm }}>
+          <FieldLabel label={t('inc.owner')} />
+          <Chips options={[{ value: 'self' as const, label: t('items.mine') }, { value: 'partner' as const, label: t('items.partner') }]}
+            value={owner} onChange={setOwner} />
+        </View>
+      ) : null}
       {!initial ? (
         <Chips options={KINDS.map((k) => ({ value: k, label: t(`inc.kind.${k}` as TrKey) }))} value={kind} onChange={changeKind} />
+      ) : null}
+      {kind === 'benefit' ? <Banner tone="info" text={t('inc.benefitInfo')} /> : null}
+      {kind === 'other' ? <Banner tone="info" text={t('inc.otherInfo')} /> : null}
+      {canHourly ? (
+        <View style={{ gap: space.sm }}>
+          <FieldLabel label={t('inc.payMode')} info={t('inc.hourlyInfo')} />
+          <Chips options={[{ value: 'fixed' as const, label: t('inc.payMode.fixed') }, { value: 'hourly' as const, label: t('inc.payMode.hourly') }]}
+            value={hourly ? 'hourly' : 'fixed'} onChange={(v) => setHourly(v === 'hourly')} />
+        </View>
       ) : null}
 
       {kind === 'business' ? (
@@ -123,21 +164,30 @@ export function IncomeForm({ initial, profile, onSave, onCancel }: {
             value={bizType} onChange={setBizType} />
           <ToggleRow label={t('inc.klein')} value={klein} onChange={setKlein} info={t('inc.kleinInfo')} />
         </View>
+      ) : useHourly ? (
+        <View style={{ gap: space.md }}>
+          <MoneyField label={t('inc.hourlyRate')} cents={rate} onChange={setRate} />
+          <NumberField label={t('inc.hourlyHours')} value={hours} onChange={setHours} suffix="saat" decimals={1} />
+          {hourlyEst ? <Banner tone="info" text={breakdownText(hourlyEst, kind)} /> : null}
+        </View>
       ) : kind === 'minijob' ? (
         <View style={{ gap: space.md }}>
           <MoneyField label={t('inc.minijobAmount')} cents={amount.amountCents} onChange={(a) => setAmount({ ...amount, amountCents: a })} />
           {overMinijob ? <Banner text={t('inc.minijobWarn', { limit: minijobLimit })} /> : null}
         </View>
       ) : (
-        <AmountFields kind={kind} profile={profile} value={amount} onChange={setAmount} known={known} ugInsured={ugInsured}
-          labelOverride={kind === 'ug_dividend' ? t('inc.dividend.amount') : undefined} />
+        <AmountFields kind={kind} ctx={ctx} value={amount} onChange={setAmount}
+          showBasis={kind !== 'benefit' && kind !== 'other'}
+          labelOverride={kind === 'ug_dividend' ? t('inc.dividend.amount') : kind === 'benefit' || kind === 'other' ? t('amt.label.net.monthly') : undefined} />
       )}
 
       {needsDates ? <DateField label={startLabel(kind)} value={start} onChange={setStart} hint={startOk ? undefined : t('inc.dateBad')} /> : null}
 
-      {kind === 'werkstudent' ? (
+      {kind === 'werkstudent' && !useHourly ? (
         <NumberField label={t('inc.hours')} value={hours} onChange={setHours} info={t('inc.hoursInfo')} suffix="saat" decimals={1} />
       ) : null}
+      {kind === 'minijob' ? <ToggleRow label={t('inc.minijobRvExempt')} value={rvExempt} onChange={setRvExempt} info={t('inc.minijobRvExemptInfo')} /> : null}
+      {kind === 'employment' ? <ToggleRow label={t('inc.secondary')} value={secondary} onChange={setSecondary} info={t('inc.secondaryInfo')} /> : null}
       {kind === 'werkstudent' && hours > 20 ? <Banner text={t('inc.hoursWarn')} /> : null}
 
       {kind === 'ug_salary' ? <ToggleRow label={t('inc.ugInsured')} value={ugInsured} onChange={setUgInsured} info={t('inc.ugInsuredInfo')} /> : null}

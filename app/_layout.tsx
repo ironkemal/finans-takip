@@ -20,6 +20,7 @@ export default function RootLayout() {
         <Stack.Screen name="expense-form" options={{ presentation: 'modal' }} />
         <Stack.Screen name="quick-add" options={{ presentation: 'modal' }} />
         <Stack.Screen name="import-csv" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="month-actual" options={{ presentation: 'modal' }} />
       </Stack>
     </>
   );

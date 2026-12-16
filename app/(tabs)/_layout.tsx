@@ -13,10 +13,10 @@ export default function TabsLayout() {
       tabBarStyle: { backgroundColor: c.card, borderTopColor: c.line },
     }}>
       <Tabs.Screen name="index" options={{ title: t('tab.home'), tabBarIcon: glyph('◐') }} />
-      <Tabs.Screen name="income" options={{ title: t('tab.income'), tabBarIcon: glyph('↓') }} />
-      <Tabs.Screen name="expenses" options={{ title: t('tab.expenses'), tabBarIcon: glyph('↑') }} />
+      <Tabs.Screen name="months" options={{ title: t('tab.months'), tabBarIcon: glyph('▤') }} />
+      <Tabs.Screen name="plan" options={{ title: t('tab.plan'), tabBarIcon: glyph('⇢') }} />
+      <Tabs.Screen name="items" options={{ title: t('tab.items'), tabBarIcon: glyph('≡') }} />
       <Tabs.Screen name="tax" options={{ title: t('tab.tax'), tabBarIcon: glyph('%') }} />
-      <Tabs.Screen name="settings" options={{ title: t('tab.settings'), tabBarIcon: glyph('⚙') }} />
     </Tabs>
   );
 }

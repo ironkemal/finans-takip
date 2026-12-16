@@ -15,7 +15,7 @@ expo-file-system, papaparse (CSV), zustand (UI durumu), jest-expo, @testing-libr
 
 **Spec:** `docs/specs/2026-12-16-finans-takip-design.md` — önce onu oku.
 
-**Durum:** Görev 1–16 tamamlandı. CI yeşil, APK Releases sayfasında. Açık işler: UI cihazda elle denenmedi; tarife dışındaki vergi parametreleri resmi kaynakla doğrulanmalı; kalıcı keystore secret eklenmeli; Faz 2 (Claude API, FinTS, yedek).
+**Durum:** Görev 1–16 tamamlandı (v1). v2 (2026-12-16): aylık bütçe odaklı yeniden tasarım uygulandı — bkz. `docs/specs/2026-12-16-finans-takip-design-v2.md` ve araştırma notları. Açık işler: UI cihazda elle denenmedi; parametrelerin resmi metinle son kontrolü; kalıcı keystore secret; Faz 2 (Claude API, FinTS, yedek).
 
 ## Genel kısıtlar
 

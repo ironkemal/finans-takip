@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { fmt } from '../../src/domain/money';
 import { t } from '../../src/i18n';
+import type { TrKey } from '../../src/i18n/tr';
 import { useTaxData } from '../../src/state/useTaxInput';
 import { Banner, Card, InfoButton, MoneyText, Row, Screen, Txt } from '../../src/ui/kit';
 import { space, useTheme } from '../../src/ui/theme';
@@ -21,14 +22,14 @@ function Line({ label, eur, info, strong, negative }: { label: string; eur: numb
 
 export default function Tax() {
   const c = useTheme();
-  const { result: r, advice } = useTaxData();
+  const { result: r, partnerResult: pr, advice } = useTaxData();
   if (!r) return <Screen><Txt>{t('tax.empty')}</Txt></Screen>;
   const refund = r.refund >= 0;
 
   return (
     <Screen>
       <Txt variant="title">{t('tax.title')}</Txt>
-      <Txt variant="muted">{t('tax.year', { year: r.year })}</Txt>
+      <Txt variant="muted">{t('tax.year', { year: r.year })} · {t(`tax.scope.${r.scope}` as TrKey)}{r.splitting ? ' · Splitting' : ''}</Txt>
       {!r.paramsExact ? <Banner text={t('tax.paramsWarn')} /> : null}
 
       <Card style={{ backgroundColor: c.accentSoft, alignItems: 'flex-start' }}>
@@ -46,6 +47,7 @@ export default function Tax() {
         <Line label={t('tax.vorsorge')} eur={r.sonderausgaben.vorsorge} negative />
         {r.sonderausgaben.studium > 0 ? <Line label={t('tax.studium')} eur={r.sonderausgaben.studium} negative /> : null}
         <Line label={t('tax.zvE')} eur={r.zvE} strong />
+        {r.progression.benefits > 0 ? <Line label={t('tax.progression')} eur={r.progression.benefits} info={t('inc.benefitInfo')} /> : null}
         <Line label={t('tax.est')} eur={r.est} />
         {r.gewerbe.anrechnung > 0 ? <Line label={t('tax.anrechnung')} eur={r.gewerbe.anrechnung} negative /> : null}
         <Line label={t('tax.soli')} eur={r.soli} />
@@ -56,6 +58,14 @@ export default function Tax() {
         {r.gewerbe.gewSt > 0 ? <Line label={t('tax.gewSt')} eur={r.gewerbe.gewSt} /> : null}
         <Line label={t('tax.social')} eur={r.social.total} />
       </Card>
+
+      {pr ? (
+        <Card>
+          <Txt variant="label">{t('tax.partnerSeparate')}</Txt>
+          <MoneyText cents={cents(Math.abs(pr.refund))} size={26} color={pr.refund >= 0 ? c.good : c.bad} />
+          <Txt variant="muted">{pr.refund >= 0 ? t('tax.refund') : t('tax.payment')} · {t('tax.withheld')} {fmt(cents(pr.withheld.lohnsteuer))} · {t('tax.total')} {fmt(cents(pr.totalTax))}</Txt>
+        </Card>
+      ) : null}
 
       {advice.length > 0 ? <Txt variant="label">{t('tax.advice')}</Txt> : null}
       {advice.map((a) => (

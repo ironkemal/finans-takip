@@ -1,4 +1,4 @@
-# Finans Takip — Tasarım v2 (taslak, onay bekliyor)
+# Finans Takip — Tasarım v2 (onaylandı 2026-12-16, uygulandı)
 
 v1'in yerine geçer. Dayanak: `2026-12-16-arastirma-notlari.md`.
 
@@ -98,6 +98,9 @@ Versicherungen, abonelikler, Deutschlandticket…) dokun-tutar-gir; periyot (ayl
 4. Vergi sekmesini yeni motora bağlama; eski profilden migration.
 5. APK.
 
-## 8. Kullanıcıya açık sorular
+## 8. Kullanıcı cevapları (2026-12-16)
 
-Bkz. sohbet; cevaplara göre bu bölüm güncellenecek.
+- Partner Nisan'da tam zamanlı işe başladı; nikâh 8 Ocak 2027 → 2026 ayrı ayrı bekâr, 2027 ortak beyan.
+  Genelleme: partner evli olmadan eklenebilir; nikâh/ayrılık/vefat tarihleri (bkz. araştırma notları §7).
+- Maaş saatle değişiyor, kabaca sabit → saatlik ücret girişi + her ay gerçek net düzeltmesi.
+- "Her duruma hazırlıklı ol": araştırma notları §8'deki senaryo tablosu.

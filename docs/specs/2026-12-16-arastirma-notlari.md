@@ -87,3 +87,41 @@ Kaynakların çoğu kasa/DRV/BMF sayfaları; ratgeber kaynakları "doğrulanacak
 - Soli/BBG/Kindergeld resmi metinden (BMF/BGBl) teyit — şu an tutarlı ratgeber kaynakları.
 - Werkstudent için Übergangsbereich formülünün yalnız RV'ye uygulanması (DRV hesaplayıcı ile 2–3 örnek karşılaştırma).
 - Öğrenci + Einzelunternehmen KV gelir sınırı (kaynaklar çelişkili).
+
+## 7. Yaşam olayları (2. tur araştırma)
+
+- **Evlilik:** Yıl içinde tek gün evli olmak (ve ayrı yaşamamak) o yılın tamamı için Zusammenveranlagung + Splitting sağlar
+  (Silvester'de evlenseniz bile). Nikâhtan itibaren otomatik IV/IV; III/V veya Faktor seçilebilir (değişiklik için 30.11. son tarih).
+  → 8 Ocak 2027 nikâh: 2026 ikiniz bekâr (ayrı beyan), 2027 tüm yıl ortak.
+- **Ayrılık:** Ayrılık yılı son kez Splitting; ertesi 1 Ocak'tan itibaren I/II zorunlu. Barışma denemesi tekrar açar.
+- **Vefat:** Vefat yılı ortak beyan; ertesi yıl Gnadensplitting (yalnız sağ kalanın geliri, Splitting tarifesiyle); sağ kalan o yıl ve ertesi yıl III.
+- Kaynak: [VLH Ehepaare](https://www.vlh.de/steuererklaerung/fuer-ehepaare.html), [buhl Splitting](https://www.buhl.de/steuer/ratgeber/splitting-tarif),
+  [Bremen Eheschließung Steuerklasse](https://www.service.bremen.de/dienstleistungen/eheschliessung-fuehrt-zur-aenderung-der-steuerklasse-196070),
+  [netzwelt Lebensereignisse](https://www.netzwelt.de/news/256490-lebensereignisse-steuern-heirat-trennung-jobwechsel-steuerlich-aendert.html)
+
+## 8. Uygulamanın hazırlıklı olduğu senaryolar (v2'de uygulandı)
+
+| Durum | Nasıl ele alınıyor |
+|---|---|
+| Werkstudent, saatle değişen maaş | Saatlik ücret × ortalama saat ya da sabit; her ay gerçek net ana ekrandan girilir |
+| Werkstudent RV | Übergangsbereich formülüyle otomatik; KV/PV/AV kesilmez |
+| Öğrenci sigortası | Sabit aylık gider (formülle hesaplanır, düzeltilebilir); vergide Vorsorge; öğrencilik bitiş tarihinden sonra düşer |
+| Aile sigortası / PKV / gönüllü GKV | Kişi bazlı sigorta tipi |
+| Yıl ortasında işe başlama/bırakma | Başlangıç/bitiş tarihi; kesinti 12 ay varsayımıyla → iade |
+| Partner (evli olmayan) | Ortak bütçe; vergide ayrı beyan, partnerin kendi iade tahmini ayrıca |
+| Evlilik (geçmiş/gelecek tarih) | Evlilik yılından itibaren Splitting; nikâh ayından itibaren IV/IV (veya III/V) — aylık net değişir |
+| Ayrılık, vefat | Tarih alanları; Splitting ve Steuerklasse kuralları |
+| Çocuk doğumu | Doğum ayından Kindergeld (bütçe geliri), Kinderfreibetrag Günstigerprüfung |
+| Tek ebeveyn | Steuerklasse II + Entlastungsbetrag |
+| İşsizlik/Elterngeld/Krankengeld | "Lohnersatz" gelir türü → bütçede gelir, vergide Progressionsvorbehalt |
+| İkinci asıl iş | Steuerklasse VI |
+| Minijob | RV %3,6 ya da muafiyet; vergi pauschal (beyana girmez) |
+| Midijob (603–2.000 €) | İndirgenmiş sosyal sigorta tabanı |
+| Serbest iş (Gewerbe/Freiberuf) | Aylık vergi rezervi bütçede ayrı satır; GewSt; Kleinunternehmer uyarısı |
+| UG maaşı / kâr payı | Sigortalı/sigortasız GF; Abgeltungsteuer |
+| Yıllık/çeyreklik giderler | Aylık paya bölünür ("kenara ayır") |
+| Klarna toplu ödeme | Çift sayım yok (mutabakat) |
+| Ya şöyle olursa? | Senaryo kalemleri; 12 ay mevcut vs senaryo; "kalıcı yap" |
+
+Henüz yok / sınırlı: Faktorverfahren (IV gibi hesaplanır), V/VI üst kademe düzeltmeleri, eyalet değişikliği (yıl sonu ikameti esas),
+çocuğun 18 yaş sonrası eğitimde Kindergeld'i (25'e kadar), Kurzarbeit, emeklilik geliri, kira geliri, yatırım (ETF) gelirleri.

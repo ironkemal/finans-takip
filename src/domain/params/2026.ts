@@ -1,8 +1,9 @@
 import type { TaxParams } from './index';
 
-// DİKKAT: Tarife katsayıları (tariff.*) elle doğrulandı. Diğer değerler (Soli Freigrenze,
-// BBG'ler, Kinderfreibetrag, Kindergeld, minijob) ezberden yazıldı; yayımlanmadan önce
-// BMF ve gesetze-im-internet.de (EStG §32a, §32d, §35; SolzG §3) ile karşılaştır.
+// Kaynaklar: docs/specs/2026-12-16-arastirma-notlari.md. Tarife katsayıları elle doğrulandı.
+// Grundfreibetrag, Soli Freigrenze, BBG, Minijob 603 €, Kindergeld 259 €, Kinderfreibetrag 9.756 €,
+// Pendler 0,38 €/km (1. km'den), Übergangsbereich 2.000 € ve öğrenci KV tabanı (855 €) birden çok
+// ikincil kaynakta tutarlı (papierkram, ISAR, TK, AOK, DRV); resmi metinle (BGBl/BMF) son kontrol bekliyor.
 export const P2026: TaxParams = {
   year: 2026,
   tariff: {

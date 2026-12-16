@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { newId } from '../src/db/id';
@@ -14,10 +14,13 @@ import { space } from '../src/ui/theme';
 
 export default function QuickAdd() {
   const add = useTaxInput((s) => s.addTransactions);
+  const { month } = useLocalSearchParams<{ month?: string }>();
+  const today = todayIso();
+  const initialDate = month && month !== today.slice(0, 7) ? `${month}-15` : today;
   const [amount, setAmount] = useState<Cents | undefined>();
   const [category, setCategory] = useState<ExpenseCategory>('groceries');
   const [source, setSource] = useState<'klarna' | 'manual'>('klarna');
-  const [date, setDate] = useState(todayIso());
+  const [date, setDate] = useState(initialDate);
   const [note, setNote] = useState('');
   const valid = amount !== undefined && amount > 0 && isIsoDate(date);
 

@@ -6,7 +6,7 @@ import { DEDUCTION_RULES } from '../src/domain/deductions';
 import { isIsoDate } from '../src/domain/dates';
 import { fmt, type Cents } from '../src/domain/money';
 import { computeTax } from '../src/domain/taxEngine';
-import type { Assignment, ExpenseCategory, RecurringExpense } from '../src/domain/types';
+import type { Assignment, ExpenseCategory, Owner, RecurringExpense } from '../src/domain/types';
 import { t } from '../src/i18n';
 import { useTaxData, useTaxInput } from '../src/state/useTaxInput';
 import { Banner, Button, Chips, DateField, Field, FieldLabel, MoneyField, NumberField, Screen, Txt } from '../src/ui/kit';
@@ -30,6 +30,8 @@ export default function ExpenseForm() {
   const [assignment, setAssignment] = useState<Assignment>(initial?.assignment ?? 'private');
   const [share, setShare] = useState(initial?.businessSharePct ?? 0);
   const [paidVia, setPaidVia] = useState<RecurringExpense['paidVia']>(initial?.paidVia ?? 'sparkasse');
+  const [owner, setOwner] = useState<Owner>(initial?.owner ?? 'self');
+  const hasPartner = !!input?.profile.partner;
 
   const pickCategory = (c: ExpenseCategory) => {
     setCategory(c);
@@ -45,6 +47,7 @@ export default function ExpenseForm() {
   const candidate: RecurringExpense | null = valid && amount !== undefined ? {
     id: initial?.id ?? 'candidate', label: label.trim(), amountCents: amount, interval, startDate: start,
     endDate: end === '' ? undefined : end, category, assignment, businessSharePct: assignment === 'private' ? 0 : share, paidVia,
+    owner: owner === 'partner' ? 'partner' : undefined,
   } : null;
 
   const effect = useMemo(() => {
@@ -52,7 +55,7 @@ export default function ExpenseForm() {
     const others = input.recurring.filter((r) => r.id !== candidate.id);
     return computeTax({ ...input, recurring: [...others, candidate] }).refund - computeTax({ ...input, recurring: others }).refund;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [input, label, amount, interval, start, end, category, assignment, share]);
+  }, [input, label, amount, interval, start, end, category, assignment, share, owner]);
 
   const save = () => {
     if (!candidate) return;
@@ -70,6 +73,10 @@ export default function ExpenseForm() {
       <Txt variant="title">{initial ? t('exp.fixed.edit') : t('exp.fixed.new')}</Txt>
       <View style={{ gap: space.md }}>
         <Field label={t('exp.label')} value={label} onChangeText={setLabel} />
+        {hasPartner ? (
+          <Chips options={[{ value: 'self' as const, label: t('items.mine') }, { value: 'partner' as const, label: t('items.partner') }]}
+            value={owner} onChange={setOwner} />
+        ) : null}
         <MoneyField label={t('exp.amount')} cents={amount} onChange={setAmount} />
         <FieldLabel label={t('exp.interval')} />
         <Chips options={[
