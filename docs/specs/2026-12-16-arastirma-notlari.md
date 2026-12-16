@@ -1,0 +1,89 @@
+# Araştırma notları (2026) — hangi durumda ne sorulmalı, nasıl hesaplanmalı
+
+Bu notlar spec v2'nin dayanağıdır. Her madde: kural → uygulamaya etkisi → kaynak.
+Kaynakların çoğu kasa/DRV/BMF sayfaları; ratgeber kaynakları "doğrulanacak" diye işaretli.
+
+## 1. Werkstudent
+
+- **Rentenversicherung:** Werkstudent yalnız RV'ye tabidir; işçi payı %9,3 (toplam %18,6'nın yarısı).
+  Brüt 603,01–2.000 €/ay arasındaysa **Übergangsbereich** (Midijob) formülü geçerli, işçi payı daha düşük:
+  - BE (işçi payı tabanı) = 1,4316392269 × AE − 863,2784538296 (2026, F = 0,6619)
+  - İşçi RV = BE × %9,3. Örnek: 750 € brüt → BE 210,45 → 19,57 €.
+  - 2.000 € üstü: brüt × %9,3. 603 € ve altı: Minijob (RV muafiyet seçeneği).
+  - **Uygulamaya etkisi:** RV'yi kullanıcı girmez; brütten otomatik hesaplanır ve "işverenin kestiği RV ≈ X €" diye gösterilir.
+  - Kaynak: [DRV Übergangsbereich](https://www.deutsche-rentenversicherung.de/DRV/DE/Experten/Arbeitgeber-und-Steuerberater/Gleitzone-Uebergangsbereich/uebergangsbereich_gleitzone.html), [mobil-krankenkasse Midijob örneği](https://mobil-krankenkasse.de/arbeitgeber/rund-um-die-sozialversicherung/beitraege/uebergangsbereich-midijobs.html), [AOK Werkstudent](https://www.aok.de/fk/rps/sozialversicherung/studenten-und-praktikanten/beschaeftigung-von-werkstudenten/)
+- **Krankenversicherung:** Werkstudent işi KV/PV/AV'den muaf. Öğrenci kendisi **studentische Krankenversicherung** öder;
+  gelire bağlı değil, sabit:
+  - KV taban 87,38 € (BAföG ihtiyaç tutarına bağlı, kasadan bağımsız) + kasanın Zusatzbeitrag'ı (TK %2,69 = 23,00 €)
+  - PV 30,78 € (<23 yaş veya çocuklu) / 35,91 € (≥23, çocuksuz)
+  - TK toplam 2026: **141,16 € / 146,29 €**; hkk 140,30 / 145,43.
+  - Aile sigortası (Familienversicherung) 25 yaşa kadar ve gelir ≤ 565 €/ay ise ücretsiz.
+  - **Uygulamaya etkisi:** "KV tipi: öğrenci sigortası" seçeneği; aylık sabit tutar (varsayılan Zusatzbeitrag'dan hesaplanır, kullanıcı € olarak düzeltebilir). Yüzde gösterilmez. Bu tutar **sabit gider** olarak bütçeye girer (maaştan kesilmez!) ve vergide Vorsorgeaufwand (Sonderausgabe) olarak düşülür.
+  - Kaynak: [TK Studierende Beiträge](https://www.tk.de/vertriebspartner/faq/beitragsuebersicht/studenten-und-fachschueler/was-muessen-studierende-beachten-2065514), [AOK Kostenüberblick](https://www.aok.de/pp/rechengroessen/kostenueberblick-studentischen-krankenversicherung/), [hkk 2026](https://assets.hkk.de/fileadmin/dateien/allgemeines_uebergeordnet/broschueren-infoblaetter/vertriebspartner/260113_hkk_faltblatt_gut_im_studium_2026.pdf)
+- **20 saat kuralı:** Dönem içinde ≤ 20 saat/hafta (tatilde sınırsız). Aşılırsa Werkstudent statüsü (ve öğrenci KV) riskte → uyarı.
+  Kaynak: [TK Geld verdienen im Studium](https://www.tk.de/techniker/versicherung/gut-versichert-in-jeder-lebenslage/versichert-als-studierende/geld-verdienen-im-studium-2004992)
+- **Lohnsteuer:** Normal Steuerklasse ile kesilir; yıllık gelir Grundfreibetrag civarındaysa yıl sonunda çoğu geri gelir.
+
+## 2. Evli + eşin yıl içinde işe başlaması
+
+- Aylık Lohnsteuer, o ayın maaşı **12 ay sürecekmiş gibi** hesaplanır. Yılın bir kısmında çalışan kişiden fazla kesilir; fark beyanname ile geri alınır (işveren Jahresausgleich yapamaz).
+  Kaynak: [t-online Lohnsteuer Berechnung](https://www.t-online.de/finanzen/ratgeber/steuern-recht/einkommenssteuer/id_48751366/lohnsteuer-wie-wird-sie-berechnet-formel.html), [Haufe Lohnsteuererstattung](https://www.haufe.de/id/beitrag/lohnsteuererstattung-HI630634.html)
+- Zusammenveranlagung'da yıllık vergi **Splittingtarif** ile, iki eşin tüm yıl gelirleri toplanarak hesaplanır; Steuerklassen (III/V, IV/IV, Faktor) yalnız yıl içi kesintiyi etkiler.
+  Kaynak: [BMF LStH 2026 §26](https://esth.bundesfinanzministerium.de/lsth/2026/A-Einkommensteuergesetz/III-Veranlagung-25-30/Paragraf-26/paragraf-26.html), [Finanzamt BW Steuerklassenwahl](https://finanzamt-bw.fv-bwl.de/%2CLde/Service/FAQ/Elektronische%2BLohnsteuerkarte/Welche%2BFolgen%2Bhat%2Beine%2Bbestimmte%2BSteuerklassenwahl_)
+- Eş işe başlamadan önce **Arbeitslosengeld / Elterngeld / Krankengeld** aldıysa: vergisiz ama **Progressionsvorbehalt** (oranı artırır) → iadeyi azaltır, hatta ödeme çıkarabilir. Bürgergeld hariç. > 410 € ise beyanname zorunlu.
+  Kaynak: [finanztip Progressionsvorbehalt](https://www.finanztip.de/steuererklaerung/progressionsvorbehalt), [buhl Lohnersatzleistungen](https://www.buhl.de/steuer/ratgeber/lohnersatzleistungen/)
+- **Uygulamaya etkisi:** Eş için sorulacaklar:
+  1. Çalışıyor mu? → **ne zaman başladı** (tarih), (bitiş varsa) ne zaman bitti
+  2. Aylık maaş (net ya da brüt; bilmezse net → brüt çözülür)
+  3. Steuerklasse (I/IV/III/V/IV+Faktor) — yıl içi kesinti hesabı için; bilmiyorsa IV varsayılır
+  4. Bu yıl Lohnersatzleistung aldı mı (ALG I, Elterngeld, Krankengeld)? → tutar
+  5. Öğrenci mi / Minijob mu? (sosyal sigorta mantığı kişiye göre)
+  → Eş artık "tek bir yıllık brüt rakam" değil, kendi gelir kaynakları olan **ikinci kişi**dir (aynı gelir motoru).
+
+## 3. 2026 parametreleri (birden çok kaynakta tutarlı)
+
+| Değer | 2026 | Kaynak |
+|---|---|---|
+| Grundfreibetrag | 12.348 / 24.696 € | [papierkram Zahlen 2026](https://www.papierkram.de/wissen/nachschlagen/zahlen-und-werte/2026/), [ISAR](https://www.isar-ev.com/informationen/steueraenderungen-2026.html) |
+| Soli Freigrenze (ESt) | 20.350 / 40.700 € | aynı |
+| BBG RV/AV | 8.450 €/ay | aynı |
+| BBG KV/PV | 5.812,50 €/ay | aynı |
+| Minijob sınırı | 603 €/ay (Mindestlohn 13,90) | aynı |
+| Übergangsbereich | 603,01–2.000 €, F = 0,6619 | DRV |
+| Kindergeld | 259 €/ay/çocuk | papierkram |
+| Kinderfreibetrag | 3.414 € (ebeveyn başı), BEA ile toplam 9.756 €/çocuk | papierkram |
+| Arbeitnehmer-Pauschbetrag | 1.230 € | [ADAC](https://www.adac.de/rund-ums-fahrzeug/auto-kaufen-verkaufen/autokosten/pendlerpauschale/) |
+| Pendlerpauschale | 0,38 €/km **1. km'den** (2026) | ADAC, [steuerzahler.de](https://steuerzahler.de/fileadmin/user_upload/LV_Baden-W%C3%BCrttemberg/BdSt_AN_News_fuer_Arbeitnehmer_Maerz_2026_Pendlerpauschale.pdf) |
+| Homeoffice | 6 €/gün, max 210 gün = 1.260 €; aynı gün Pendler yok | ADAC |
+| Studentische KV | 87,38 + Zusatz; PV 30,78/35,91 | TK, AOK |
+| Familienversicherung gelir sınırı | 565 €/ay | TK |
+| Kleinunternehmer | önceki yıl ≤ 25.000, bu yıl ≤ 100.000 € | [Lexware](https://www.lexware.de/wissen/buchhaltung-finanzen/kleinunternehmerregelung/) |
+
+## 4. Erststudium
+
+- Erststudium (önceden meslek eğitimi yok) masrafları **Sonderausgabe**, max 6.000 €/yıl, sadece o yıl, Verlustvortrag yok; vergiye tabi gelir yoksa etkisiz.
+  Kaynak: [VLH Werkstudent](https://www.vlh.de/steuererklaerung/fuer-werkstudenten.html), [Taxfix Erststudium](https://taxfix.de/ratgeber/steuern-sparen/erststudium-absetzen/), [BdSt Steuern und Studium](https://www.steuerzahler.de/fileadmin/user_upload/Info-Service/2024/Nr._12_Steuern_und_Studium.pdf)
+- Werkstudent beyanname zorunlu değil ama 4 yıl geriye gönüllü verilebilir (Antragsveranlagung).
+
+## 5. Serbest iş (Einzelunternehmen yazılım) + öğrenci
+
+- Öğrenci KV statüsü, çalışma toplamı ağırlıkla öğrenci olarak kaldıkça (≈ 20 saat/hafta) korunur; kasaya bildirilmeli. Gelir sınırları kaynaklarda çelişkili → uyarı + "kasana sor".
+  Kaynak: [TK selbstständig neben Studium](https://www.tk.de/techniker/versicherung/gut-versichert-in-jeder-lebenslage/versichert-als-studierende/geld-verdienen-im-studium/selbststaendig-neben-studium-2007660), [DAK nebenberuflich selbstständig](https://www.dak.de/dak/leistungen/nebenberuflich-selbststaendig-krankenversicherung_64014)
+- Freiberufler → Gewerbesteuer yok; Gewerbe → GewSt (24.500 Freibetrag). Yazılımın hangisi olduğu Finanzamt kararı → kullanıcı seçer, varsayılan "bilmiyorum = Gewerbe (temkinli)".
+- Gelir vergisi ön ödemesi (Vorauszahlung) ve USt (Kleinunternehmer değilse) **nakit akışında ayrı kalem** olmalı: "kenara ayır" önerisi.
+
+## 6. Bütçe/finans takip uygulamalarında standart olanlar
+
+- Aylık görünüm: gelir − sabit giderler − değişken harcamalar = birikim; **Sparquote** = birikim / gelir.
+  Kaynak: [finanzfluss Copilot Budget](https://www.finanzfluss.de/copilot/hilfe/budget/), [Finanztip Haushaltsbuch](https://www.finanztip.de/haushaltsbuch/)
+- Sabit giderlerde önceki aylarla karşılaştırma; kategori limitleri ve %80/%100 uyarısı.
+  Kaynak: [Sparkasse Finanzplaner](https://www.sparkasse.de/unsere-loesungen/privatkunden/rund-ums-konto/online-banking/finanzplaner.html), [PostFinance Budget-Apps](https://www.postfinance.ch/de/blog/geld-einfach-erklaert/mit-apps-finanzen-im-griff.html)
+- **Sinking funds:** yıllık/dönemlik giderleri (sigorta, Rundfunkbeitrag, semestr ücreti) aylık paya bölüp kenara ayırma.
+  Kaynak: [SetAside](https://apps.apple.com/de/app/setaside-sinking-funds-app/id6754886161)
+- Was-wäre-wenn: piyasada yaygın değil → bizim farkımız olabilir.
+
+## Hâlâ doğrulanması gerekenler
+
+- Soli/BBG/Kindergeld resmi metinden (BMF/BGBl) teyit — şu an tutarlı ratgeber kaynakları.
+- Werkstudent için Übergangsbereich formülünün yalnız RV'ye uygulanması (DRV hesaplayıcı ile 2–3 örnek karşılaştırma).
+- Öğrenci + Einzelunternehmen KV gelir sınırı (kaynaklar çelişkili).
