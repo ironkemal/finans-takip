@@ -53,34 +53,62 @@ export function decodeCsvBytes(bytes: Uint8Array): string {
   return fixEncoding(s);
 }
 
+/** Sparkasse CSV'nin ham satırı (gelir ve gider; tutar işaretli). */
+export interface BankRow {
+  date: string; // ISO
+  amountCents: number; // işaretli: gider < 0
+  counterparty: string;
+  purpose: string;
+  bookingText: string; // LASTSCHRIFT, DAUERAUFTRAG, KARTENZAHLUNG…
+  creditorId: string; // Gläubiger-ID (SEPA Lastschrift)
+  mandateRef: string; // Mandatsreferenz (aynı sözleşme = aynı referans)
+  hash: string;
+}
+
 const COLS = {
   date: 'Buchungstag', purpose: 'Verwendungszweck', counterparty: 'Beguenstigter/Zahlungspflichtiger', amount: 'Betrag',
 } as const;
 
-export function parseSparkasseCsv(text: string): ParsedCsv {
-  const parsed = Papa.parse<Record<string, string>>(text.replace(/^﻿/, ''), {
+/** CSV-CAMT V2 / CSV-MT940 başlıklarıyla okur (sütun sırası değil adı esas). */
+export function parseSparkasseRows(text: string): { rows: BankRow[]; unknownHeaders: boolean } {
+  const parsed = Papa.parse<Record<string, string>>(text.replace(/^\uFEFF/, ''), {
     header: true, delimiter: ';', skipEmptyLines: true,
   });
   const fields = parsed.meta.fields ?? [];
   if (!Object.values(COLS).every((c) => fields.includes(c))) return { rows: [], unknownHeaders: true };
-
-  const rows: Transaction[] = [];
+  const rows: BankRow[] = [];
   for (const r of parsed.data) {
-    const signed = parseGermanAmount(r[COLS.amount] ?? '');
+    const amountCents = parseGermanAmount(r[COLS.amount] ?? '');
     const date = parseGermanDate(r[COLS.date] ?? '');
-    if (!Number.isFinite(signed) || signed >= 0 || !date) continue; // yalnız giderler
+    if (!Number.isFinite(amountCents) || amountCents === 0 || !date) continue;
     const counterparty = (r[COLS.counterparty] ?? '').trim();
     const purpose = (r[COLS.purpose] ?? '').trim();
-    const amountCents = -signed;
-    const isKlarna = /klarna/i.test(counterparty) || /klarna/i.test(purpose);
-    const label = counterparty || purpose;
-    const importHash = [date, amountCents, counterparty, purpose].join('|');
     rows.push({
-      id: `csv:${importHash}`, date, amountCents, label,
-      category: isKlarna ? 'other' : guessCategory(`${counterparty} ${purpose}`),
-      source: 'sparkasse_csv', assignment: 'private', businessSharePct: 0,
-      isKlarnaSettlement: isKlarna, importHash,
+      date, amountCents, counterparty, purpose,
+      bookingText: (r.Buchungstext ?? '').trim(),
+      creditorId: (r['Glaeubiger ID'] ?? r['Gläubiger ID'] ?? '').trim(),
+      mandateRef: (r.Mandatsreferenz ?? '').trim(),
+      hash: [date, -amountCents, counterparty, purpose].join('|'),
     });
   }
   return { rows, unknownHeaders: false };
+}
+
+export const isKlarnaRow = (r: Pick<BankRow, 'counterparty' | 'purpose'>) => /klarna/i.test(r.counterparty) || /klarna/i.test(r.purpose);
+
+/** Gider satırını uygulamanın harcama kaydına çevirir. */
+export function rowToTransaction(r: BankRow): Transaction {
+  const isKlarna = isKlarnaRow(r);
+  const amountCents = -r.amountCents;
+  return {
+    id: `csv:${r.hash}`, date: r.date, amountCents, label: r.counterparty || r.purpose,
+    category: isKlarna ? 'other' : guessCategory(`${r.counterparty} ${r.purpose}`),
+    source: 'sparkasse_csv', assignment: 'private', businessSharePct: 0,
+    isKlarnaSettlement: isKlarna, importHash: r.hash,
+  };
+}
+
+export function parseSparkasseCsv(text: string): ParsedCsv {
+  const { rows, unknownHeaders } = parseSparkasseRows(text);
+  return { rows: rows.filter((r) => r.amountCents < 0).map(rowToTransaction), unknownHeaders };
 }

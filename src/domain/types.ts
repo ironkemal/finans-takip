@@ -98,6 +98,20 @@ export interface WorkPattern {
   weeksPerYear: number; // varsayılan 46
 }
 
+/**
+ * Bir gelirin belirli aydan itibaren yeni tutarı. Yalnız verilen alanlar değişir:
+ * entry (brüt/net) ya da saatlik ücret / haftalık saat. grossMonthlyCents kaydederken çözülür.
+ */
+export interface IncomeChange {
+  from: string; // YYYY-MM
+  entry?: IncomeEntry;
+  hourlyRateCents?: Cents;
+  weeklyHours?: number;
+  /** Çözülmüş aylık brüt (net girildiyse `from` ayının Steuerklasse'si ile). */
+  grossMonthlyCents?: Cents;
+  note?: string;
+}
+
 export interface IncomeSource {
   id: string;
   kind: IncomeKind;
@@ -121,6 +135,14 @@ export interface IncomeSource {
   /** Net↔brüt çözümünün yapıldığı ay (girilen net o ayın Steuerklasse'sine göredir). */
   resolvedAt?: string;
   weeklyHours?: number; // Werkstudent
+  /**
+   * Maaşın hesaba geçtiği ay: 0 = çalışılan ay içinde, 1 = sonraki ay (ör. 1 Ağustos'ta başlanan
+   * işin maaşı 1 Eylül'de yatar). Boşsa çalışan gelirlerinde 1, diğerlerinde 0 (bkz. payLagOf).
+   * Vergi her zaman çalışılan aya/yıla yazılır (EStG §38a Abs. 1, §11 Abs. 1 S. 4).
+   */
+  payLag?: 0 | 1;
+  /** Zaman içindeki tutar değişiklikleri (zam, saat/ücret değişimi), `from` ayından itibaren geçerli. */
+  changes?: IncomeChange[];
   workPattern?: WorkPattern;
   business?: {
     type: 'gewerbe' | 'freiberuf';
@@ -152,6 +174,8 @@ export interface RecurringExpense {
   contract?: { minTermMonths: number; noticeMonths: number };
   /** Hangi hazır şablondan oluşturuldu (öneri listesinde tekrar gösterilmesin). */
   presetKey?: string;
+  /** Fiyat değişiklikleri (zam/indirim), `from` ayından itibaren yeni tutar. */
+  changes?: { from: string; amountCents: Cents }[];
   category: ExpenseCategory;
   assignment: Assignment;
   businessSharePct: number;
@@ -187,12 +211,28 @@ export interface MonthActual {
   netCents: Cents;
 }
 
-/** Was-wäre-wenn: kaydedilmemiş varsayımsal gelir/gider (aylık net). */
+/**
+ * Was-wäre-wenn (Planla): gerçek kayıtlara dokunmayan varsayımsal değişiklik.
+ * - add: yeni gelir/gider (gelirde tür + brüt/net ile; vergi/sigorta hesaplanır)
+ * - change: mevcut gelirin/giderin tutarı `start` ayından itibaren (bitişte eski tutara döner)
+ * - remove: mevcut gelir/gider `start` ayından itibaren yok (iş bırakma, sözleşme feshi)
+ * op yoksa eski kayıt: add, aylık net.
+ */
 export interface ScenarioItem {
   id: string;
   label: string;
+  op?: 'add' | 'change' | 'remove';
   type: 'income' | 'expense';
+  owner?: Owner;
+  /** change/remove: hedef gelirin/giderin id'si. */
+  refId?: string;
+  /** add/change gider: aylık tutar; add gelir: entry tutarı (aylık). */
   monthlyCents: Cents;
+  /** add gelir: tür ve tutarın brüt mü net mi olduğu. */
+  incomeKind?: IncomeKind;
+  basis?: 'gross' | 'net';
+  /** change gelir: yeni değer (entry ya da saatlik). */
+  incomeChange?: Omit<IncomeChange, 'from' | 'grossMonthlyCents'>;
   start: string; // YYYY-MM
   end?: string; // YYYY-MM (dahil)
   active: boolean;

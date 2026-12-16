@@ -1,3 +1,4 @@
+import { effectiveIncome, monthFraction } from './changes';
 import { activeInMonth } from './months';
 import type { Cents } from './money';
 import { ctxFor, estimateNetMonthly, grossForNet, hourlyToMonthlyCents, type NetEstimate } from './netGross';
@@ -27,9 +28,10 @@ export interface IncomeMonth {
  * (ör. evlilikten sonra IV/III'e geçiş neti değiştirir).
  */
 export function incomeInMonth(
-  inc: IncomeSource, ym: string, profile: Profile, p: TaxParams, actual?: MonthActual,
+  raw: IncomeSource, ym: string, profile: Profile, p: TaxParams, actual?: MonthActual,
 ): IncomeMonth | null {
-  if (!activeInMonth(inc.startDate, inc.endDate, ym)) return null;
+  if (!activeInMonth(raw.startDate, raw.endDate, ym)) return null;
+  const inc = effectiveIncome(raw, ym);
   const c = ctxFor(profile, p, ym, inc);
   let gross: number;
   if (actual) gross = grossForNet(actual.netCents / 100, inc.kind, c);
@@ -42,6 +44,15 @@ export function incomeInMonth(
     const refYm = inc.resolvedAt ?? ym;
     const atRef = refYm === ym ? est : estimateNetMonthly(gross, inc.kind, ctxFor(profile, p, refYm, inc));
     netCents = entered + Math.round((est.net - atRef.net) * 100);
+  }
+  // Ay ortasında başlama/bitiş: tam ay gibi hesaplanıp gün oranında (Tagestabelle'ye yakın).
+  const f = actual ? 1 : monthFraction(raw, ym);
+  if (f < 1) {
+    const s = (x: number) => Math.round(x * f * 100) / 100;
+    return {
+      gross: s(gross), netCents: Math.round(netCents * f), actual: false,
+      est: { ...est, gross: s(est.gross), kv: s(est.kv), pv: s(est.pv), rv: s(est.rv), av: s(est.av), social: s(est.social), tax: s(est.tax), net: s(est.net) },
+    };
   }
   return { gross, est, netCents, actual: !!actual };
 }

@@ -43,6 +43,7 @@ function Fixed() {
         );
       })}
       <Button title={t('exp.fixed.new')} onPress={() => router.push('/expense-form')} />
+      <Button variant="ghost" title={t('exp.importFixed')} onPress={() => router.push('/import-csv')} />
       {suggestions.length > 0 ? (
         <View style={{ gap: space.sm, marginTop: space.md }}>
           <Txt variant="label">{t('items.suggested')}</Txt>

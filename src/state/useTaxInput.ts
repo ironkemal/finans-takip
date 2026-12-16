@@ -6,7 +6,7 @@ import type { Repos } from '../db/repos';
 import { advise, type Advice } from '../domain/advice';
 import type { BudgetInput } from '../domain/budget';
 import { migrateProfile } from '../domain/migrate';
-import { withResolved } from '../domain/netGross';
+import { resolveIncomeFull } from '../domain/changes';
 import { getParams } from '../domain/params';
 import { computeTax, type TaxResult } from '../domain/taxEngine';
 import type { IncomeSource, MonthActual, Profile, RecurringExpense, ScenarioItem, TaxInput, Transaction } from '../domain/types';
@@ -90,7 +90,7 @@ export function createTaxStore(repos: () => Repos) {
         // Eyalet/kilise/çocuk/evlilik değişince net↔brüt çözümlerini tazele.
         const { params } = getParams(p.taxYear);
         for (const inc of r.listIncomes()) {
-          if (inc.entry || inc.hourlyRateCents !== undefined) r.upsertIncome(withResolved(inc, p, params, todayYm()));
+          if (inc.entry || inc.hourlyRateCents !== undefined || inc.changes?.length) r.upsertIncome(resolveIncomeFull(inc, p, params, todayYm()));
         }
         refresh();
       },

@@ -1,11 +1,11 @@
 import { Pressable, View } from 'react-native';
 import type { BudgetLine } from '../domain/budget';
 import { fmt } from '../domain/money';
-import { ymMonth, ymYear } from '../domain/months';
+import { addMonths, ymMonth, ymYear } from '../domain/months';
 import { t } from '../i18n';
 import { MONTHS_TR } from '../i18n/months';
 import type { TrKey } from '../i18n/tr';
-import { Row, Txt } from './kit';
+import { FieldLabel, Row, Txt } from './kit';
 import { space, useTheme } from './theme';
 
 export const monthLabel = (ym: string) => `${MONTHS_TR[ymMonth(ym) - 1]} ${ymYear(ym)}`;
@@ -34,7 +34,10 @@ export function LineRow({ l, onPress, sign = '' }: { l: BudgetLine; onPress?: ()
   const body = (
     <Row
       left={<View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 1 }}>
-        <Txt style={{ flexShrink: 1 }}>{lineLabel(l)}</Txt>
+        <View style={{ flexShrink: 1 }}>
+          <Txt>{lineLabel(l)}</Txt>
+          {l.workMonth ? <Txt variant="muted">{t('home.workMonth', { month: monthLabel(l.workMonth) })}</Txt> : null}
+        </View>
         {tag ? <Txt variant="muted" color={l.tag === 'scenario' ? c.warn : l.tag === 'actual' ? c.good : undefined}>· {tag}</Txt> : null}
       </View>}
       right={<Txt style={{ fontWeight: '600' }}>{sign}{fmt(l.cents)}</Txt>}
@@ -49,6 +52,20 @@ export function MonthSwitch({ value, onPrev, onNext }: { value: string; onPrev: 
       <Pressable onPress={onPrev} hitSlop={14} accessibilityLabel="önceki ay"><Txt variant="h2">‹</Txt></Pressable>
       <Txt variant="label">{monthLabel(value)}</Txt>
       <Pressable onPress={onNext} hitSlop={14} accessibilityLabel="sonraki ay"><Txt variant="h2">›</Txt></Pressable>
+    </View>
+  );
+}
+
+/** Ay seçici (‹ Eylül 2026 ›), değer "YYYY-MM". */
+export function MonthField({ label, value, onChange, min }: { label: string; value: string; onChange: (ym: string) => void; min?: string }) {
+  const c = useTheme();
+  return (
+    <View style={{ gap: 6 }}>
+      <FieldLabel label={label} />
+      <View style={{ flexDirection: 'row', borderWidth: 1, borderColor: c.line, borderRadius: 10, paddingHorizontal: space.md, paddingVertical: 10, backgroundColor: c.card }}>
+        <MonthSwitch value={value} onPrev={() => { const p = addMonths(value, -1); if (!min || p >= min) onChange(p); }}
+          onNext={() => onChange(addMonths(value, 1))} />
+      </View>
     </View>
   );
 }

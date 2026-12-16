@@ -52,7 +52,7 @@ export default function Home() {
         <Row left={<Txt variant="h2">{t('home.incomeSection')}</Txt>} right={<Txt variant="h2">{fmt(b.income)}</Txt>} />
         {b.incomeLines.map((l) => (
           <LineRow key={l.key} l={l} onPress={l.incomeId
-            ? () => router.push({ pathname: '/month-actual', params: { id: l.incomeId, month } }) : undefined} />
+            ? () => router.push({ pathname: '/month-actual', params: { id: l.incomeId, month: l.workMonth ?? month, paid: month } }) : undefined} />
         ))}
         {b.incomeLines.some((l) => l.incomeId) ? <Txt variant="muted">{t('home.tapActual')}</Txt> : null}
       </Card>

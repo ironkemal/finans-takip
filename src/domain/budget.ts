@@ -6,6 +6,8 @@ import { personOf, ownInsuranceMonthlyCents } from './person';
 import { normalizeInput } from './migrate';
 import { computeTax } from './taxEngine';
 import { monthShare } from './contracts';
+import { payLagOf } from './changes';
+import { applyScenario } from './scenario';
 import type { ExpenseCategory, MonthActual, Owner, RecurringExpense, ScenarioItem, TaxInput } from './types';
 
 /**
@@ -23,6 +25,8 @@ export interface BudgetLine {
   owner?: Owner;
   /** Yıllık/çeyreklik giderin aylık payı mı (kenara ayırma). */
   spread?: boolean;
+  /** Maaş bir sonraki ay yatıyorsa: hangi ayın çalışması (gerçek net bu aya girilir). */
+  workMonth?: string;
 }
 
 export interface MonthBudget {
@@ -44,6 +48,17 @@ export interface MonthBudget {
 export interface BudgetInput extends TaxInput {
   actuals: MonthActual[];
   scenario?: ScenarioItem[];
+  /** prepare() sonrası: senaryonun eklediği/değiştirdiği kayıtlar. */
+  scenarioAffected?: string[];
+}
+
+/** Eski veriyi taşır ve aktif senaryoları gelir/gider listesine uygular (tekrar çağırmak güvenli). */
+export function prepareBudgetInput(raw: BudgetInput): BudgetInput {
+  const input = { ...raw, ...normalizeInput(raw) };
+  const items = input.scenario ?? [];
+  if (!items.some((s) => s.active)) return { ...input, scenario: [] };
+  const a = applyScenario(input.incomes, input.recurring, items, input.profile);
+  return { ...input, incomes: a.incomes, recurring: a.recurring, scenario: [], scenarioAffected: [...(input.scenarioAffected ?? []), ...a.affected] };
 }
 
 const inBudget = (input: TaxInput, owner: Owner | undefined) =>
@@ -69,7 +84,8 @@ function kindergeldCents(input: TaxInput, month: string): Cents {
  * Serbest iş varsa aylık vergi rezervi: işletme geliriyle ve onsuz yıllık vergi farkı + GewSt, /12.
  * Yıl başına bir kez hesaplanır.
  */
-export function businessReserveMonthly(input: BudgetInput, year: number): Cents {
+export function businessReserveMonthly(raw: BudgetInput, year: number): Cents {
+  const input = prepareBudgetInput(raw);
   const biz = input.incomes.some((i) => i.kind === 'business' && inBudget(input, i.owner));
   if (!biz) return 0;
   const yInput = { ...input, profile: { ...input.profile, taxYear: year } };
@@ -83,20 +99,23 @@ export function monthBudget(
   raw: BudgetInput, month: string,
   opts: { reserveMonthlyCents?: Cents; variableEstimateCents?: Cents } = {},
 ): MonthBudget {
-  const input = { ...raw, ...normalizeInput(raw) };
+  const input = prepareBudgetInput(raw);
   const { profile } = input;
   const y = ymYear(month);
   const { params: p } = getParams(y);
   const acts = actualsMap(input.actuals);
+  const affected = new Set(input.scenarioAffected ?? []);
+  const scTag = (id: string) => (affected.has(id) ? 'scenario' as const : undefined);
 
-  // ---- Gelir
+  // ---- Gelir (maaş sonraki ay yatıyorsa önceki ayın çalışması bu aya girer; vergi çalışılan aya)
   const incomeLines: BudgetLine[] = [];
   for (const inc of input.incomes) {
     if (!inBudget(input, inc.owner)) continue;
-    const f = incomeInMonth(inc, month, profile, p, acts.get(actualKey(inc.id, month)));
+    const work = addMonths(month, -payLagOf(inc));
+    const f = incomeInMonth(inc, work, profile, getParams(ymYear(work)).params, acts.get(actualKey(inc.id, work)));
     if (!f || f.netCents === 0) continue;
-    incomeLines.push({ key: `inc:${inc.id}`, label: inc.label, cents: f.netCents, tag: f.actual ? 'actual' : undefined,
-      incomeId: inc.id, owner: inc.owner ?? 'self' });
+    incomeLines.push({ key: `inc:${inc.id}`, label: inc.label, cents: f.netCents, tag: f.actual ? 'actual' : scTag(inc.id),
+      incomeId: inc.id, owner: inc.owner ?? 'self', workMonth: work !== month ? work : undefined });
   }
   const kg = kindergeldCents(input, month);
   if (kg > 0) incomeLines.push({ key: 'auto:kindergeld', label: 'Kindergeld', cents: kg, tag: 'auto' });
@@ -115,20 +134,14 @@ export function monthBudget(
   for (const e of input.recurring) {
     if (!inBudget(input, e.owner)) continue;
     const s = monthlyShare(e, month);
-    if (s.cents > 0) fixedLines.push({ key: `rec:${e.id}`, label: e.label, cents: s.cents, recurringId: e.id, spread: s.spread, owner: e.owner ?? 'self' });
+    if (s.cents > 0) fixedLines.push({ key: `rec:${e.id}`, label: e.label, cents: s.cents, recurringId: e.id, spread: s.spread,
+      owner: e.owner ?? 'self', tag: scTag(e.id) });
   }
 
   // ---- Vergi rezervi (serbest iş)
   const reserveLines: BudgetLine[] = [];
   if (opts.reserveMonthlyCents && opts.reserveMonthlyCents > 0) {
     reserveLines.push({ key: 'auto:reserve', label: 'reserve', cents: opts.reserveMonthlyCents, tag: 'auto' });
-  }
-
-  // ---- Senaryo
-  for (const s of input.scenario ?? []) {
-    if (!s.active || s.start > month || (s.end && s.end < month)) continue;
-    const line: BudgetLine = { key: `sc:${s.id}`, label: s.label, cents: s.monthlyCents, tag: 'scenario' };
-    (s.type === 'income' ? incomeLines : fixedLines).push(line);
   }
 
   // ---- Değişken harcamalar (Klarna çift sayımı yok)
@@ -177,7 +190,8 @@ export function averageVariable(input: BudgetInput, beforeMonth: string, n = 3):
  * Ay aralığı: geçmiş/bu ay gerçek kayıtlarla, gelecek aylar ortalama değişken harcama tahminiyle.
  * Planla ekranı bunu senaryolu ve senaryosuz iki kez çağırıp karşılaştırır.
  */
-export function budgetRange(input: BudgetInput, from: string, count: number, todayYm: string): MonthBudget[] {
+export function budgetRange(raw: BudgetInput, from: string, count: number, todayYm: string): MonthBudget[] {
+  const input = prepareBudgetInput(raw);
   const reserveByYear = new Map<number, Cents>();
   const reserve = (y: number) => {
     if (!reserveByYear.has(y)) reserveByYear.set(y, businessReserveMonthly(input, y));

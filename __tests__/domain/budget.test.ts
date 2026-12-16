@@ -32,10 +32,22 @@ test('birikim = net gelir − sabit − değişken; Sparquote', () => {
   expect(b.savingsRate).toBeCloseTo(b.saved / b.income, 5);
 });
 
-test('o ay girilen gerçek net (saatle değişen maaş) tahminin yerine geçer', () => {
-  const b = monthBudget(mk({ actuals: [{ incomeId: 'j', month: '2026-05', netCents: 210000 }] }), '2026-05');
-  expect(b.incomeLines[0]).toMatchObject({ cents: 210000, tag: 'actual' });
+test('o ay girilen gerçek net (saatle değişen maaş) tahminin yerine geçer; maaş sonraki ay yatar', () => {
+  // Nisan çalışmasının neti (gerçek) Mayıs'ta hesaba geçer.
+  const b = monthBudget(mk({ actuals: [{ incomeId: 'j', month: '2026-04', netCents: 210000 }] }), '2026-05');
+  expect(b.incomeLines[0]).toMatchObject({ cents: 210000, tag: 'actual', workMonth: '2026-04' });
   expect(monthBudget(mk(), '2026-06').incomeLines[0].tag).toBeUndefined();
+});
+
+test('maaş: 1 Ağustos başlayan işin ilk maaşı Eylül\'de; payLag 0 ise aynı ay', () => {
+  const aug: IncomeSource = { ...job, startDate: '2026-08-01' };
+  expect(monthBudget(mk({ incomes: [aug] }), '2026-08').income).toBe(0);
+  expect(monthBudget(mk({ incomes: [aug] }), '2026-09').income).toBe(250000);
+  expect(monthBudget(mk({ incomes: [{ ...aug, payLag: 0 }] }), '2026-08').income).toBe(250000);
+  // Aralık maaşı Ocak'ta yatar (vergide yine eski yıl).
+  const ended: IncomeSource = { ...job, endDate: '2026-12-31' };
+  expect(monthBudget(mk({ incomes: [ended] }), '2027-01').income).toBe(250000);
+  expect(monthBudget(mk({ incomes: [ended] }), '2027-02').income).toBe(0);
 });
 
 test('yıllık gider aylık paya bölünür (kenara ayırma)', () => {
@@ -55,8 +67,9 @@ test('öğrenci sigortası otomatik sabit gider; partnerin geliri ortak bütçed
   const apr = monthBudget(input, '2026-04');
   expect(mar.fixedLines.find((l) => l.key === 'auto:ins:self')!.cents).toBe(14629);
   expect(mar.incomeLines.some((l) => l.incomeId === 'p')).toBe(false);
-  expect(apr.incomeLines.some((l) => l.incomeId === 'p')).toBe(true);
-  const separate = monthBudget({ ...input, profile: { ...input.profile, partner: { ...pt, sharedBudget: false } } }, '2026-04');
+  expect(apr.incomeLines.some((l) => l.incomeId === 'p')).toBe(false); // Nisan maaşı Mayıs'ta
+  expect(monthBudget(input, '2026-05').incomeLines.some((l) => l.incomeId === 'p')).toBe(true);
+  const separate = monthBudget({ ...input, profile: { ...input.profile, partner: { ...pt, sharedBudget: false } } }, '2026-05');
   expect(separate.incomeLines.some((l) => l.incomeId === 'p')).toBe(false);
 });
 
@@ -71,9 +84,9 @@ test('evlilikten sonra (IV/IV→III) brüt girilmiş maaşın neti değişir', (
     student: { enrolled: false, kind: 'none' }, sharedBudget: true, marriageDate: '2027-01-08' };
   const gross: IncomeSource = { id: 'g', kind: 'employment', label: 'Maaş', startDate: '2026-01-01', grossMonthlyCents: 400000 };
   const input = mk({ profile: { ...profile, partner: pt, taxClassMarried: 3 }, incomes: [gross] });
-  const dec = monthBudget(input, '2026-12').income;
-  const jan = monthBudget(input, '2027-01').income;
-  expect(jan).toBeGreaterThan(dec + 20000);
+  const jan = monthBudget(input, '2027-01').income; // Aralık çalışması (I)
+  const feb = monthBudget(input, '2027-02').income; // Ocak çalışması (III)
+  expect(feb).toBeGreaterThan(jan + 20000);
 });
 
 test('senaryo: gelecek aylara yeni gelir/gider eklenir; değişken harcama ortalamayla tahmin edilir', () => {

@@ -386,6 +386,15 @@ Sparkasse "CSV-CAMT V2" formatı: `;` ayraçlı, başlıklar arasında `Buchungs
 
 ---
 
+### Görev 17 (v2 ek): Maaş ayı, zam/değişiklik, Planla v2, CSV'den düzenli ödemeler
+
+- [x] `payLag` (maaş sonraki ay; bütçe yattığı ay, vergi çalışılan ay) + kısmi ay (takvim günü) — `src/domain/changes.ts`
+- [x] Gelire/gidere tarihli değişiklik (`changes`), birikimli; net zam brüte çözülür — testler `__tests__/domain/changes.test.ts`
+- [x] Planla: kimde → ekle/değiştir/kaldır, önizleme, "Gerçek yap" (`src/domain/scenario.ts`)
+- [x] Sparkasse CSV: düzenli ödeme tespiti → sabit gider önerisi, eşlenen satırlar harcamada sayılmaz (`src/domain/csv/recurring.ts`)
+- [x] Araştırma notları §10–11; tsc + jest temiz
+- [ ] Gerçek cihazda gerçek Sparkasse CSV ile dene
+
 ## Faz 2 (ayrı plan yazılacak)
 - Claude API (anahtar `expo-secure-store`'da): gider kategorisi/atama önerisi, Klarna ekran görüntüsünden işlem çıkarma, serbest soru ("Laptop alsam ne kadar düşer?"). Hesap yine motorda; AI yalnız sınıflandırır ve açıklar. Uygularken `claude-api` skillini oku.
 - FinTS (Sparkasse otomatik): önce DK ürün kaydı gerekir; kullanıcı isterse başlat.

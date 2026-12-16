@@ -12,7 +12,7 @@ import { space } from '../src/ui/theme';
 
 /** Bir gelirin belirli aydaki gerçek netini gir (saatle değişen maaş, prim, eksik ay). */
 export default function MonthActual() {
-  const { id, month } = useLocalSearchParams<{ id: string; month: string }>();
+  const { id, month, paid } = useLocalSearchParams<{ id: string; month: string; paid?: string }>();
   const profile = useTaxInput((s) => s.profile);
   const inc = useTaxInput((s) => s.incomes.find((i) => i.id === id));
   const existing = useTaxInput((s) => s.actuals.find((a) => a.incomeId === id && a.month === month));
@@ -30,6 +30,7 @@ export default function MonthActual() {
     <Screen>
       <Txt variant="title">{t('actual.title')}</Txt>
       <Txt variant="muted">{t('actual.body', { month: monthLabel(month), label: inc.label })}</Txt>
+      {paid && paid !== month ? <Banner tone="info" text={t('actual.lagHint', { work: monthLabel(month), paid: monthLabel(paid) })} /> : null}
       <View style={{ gap: space.md }}>
         <MoneyField label={t('actual.amount')} cents={cents} onChange={setCents} autoFocus />
         {estimate ? <Banner tone="info" text={t('actual.estimate', { amount: fmt(estimate.netCents) })} /> : null}

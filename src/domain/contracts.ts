@@ -1,4 +1,5 @@
 import type { Cents } from './money';
+import { expenseAmountAt } from './changes';
 import { activeInMonth, addMonths } from './months';
 import type { RecurringExpense } from './types';
 
@@ -26,20 +27,24 @@ export function isDue(e: RecurringExpense, ym: string): boolean {
 export function monthShare(e: RecurringExpense, ym: string): { cents: Cents; spread: boolean; due: boolean } {
   const n = intervalMonths(e.interval);
   const due = isDue(e, ym);
-  if (n <= 1) return { cents: due ? e.amountCents : 0, spread: false, due };
-  if (e.spread === false) return { cents: due ? e.amountCents : 0, spread: false, due };
+  const amt = expenseAmountAt(e, ym);
+  if (n <= 1) return { cents: due ? amt : 0, spread: false, due };
+  if (e.spread === false) return { cents: due ? amt : 0, spread: false, due };
   // Bölünmüş: dönemi kapsayan aylar = başlangıçtan itibaren, son ödeme döneminin sonuna kadar.
   const start = e.startDate.slice(0, 7);
   if (ym < start) return { cents: 0, spread: true, due };
   const periodStart = addMonths(start, Math.floor(monthsBetween(start, ym) / n) * n);
   if (!isDue(e, periodStart)) return { cents: 0, spread: true, due };
-  return { cents: Math.round(e.amountCents / n), spread: true, due };
+  return { cents: Math.round(expenseAmountAt(e, periodStart) / n), spread: true, due };
 }
 
 /** Yılda ödenen toplam (vergi hesabı için gerçek ödeme ayları). */
 export function paidInYear(e: RecurringExpense, year: number): Cents {
   let sum = 0;
-  for (let m = 1; m <= 12; m++) if (isDue(e, `${year}-${String(m).padStart(2, '0')}`)) sum += e.amountCents;
+  for (let m = 1; m <= 12; m++) {
+    const ym = `${year}-${String(m).padStart(2, '0')}`;
+    if (isDue(e, ym)) sum += expenseAmountAt(e, ym);
+  }
   return sum;
 }
 

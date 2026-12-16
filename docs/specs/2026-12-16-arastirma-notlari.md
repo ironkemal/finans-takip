@@ -121,9 +121,13 @@ Kaynakların çoğu kasa/DRV/BMF sayfaları; ratgeber kaynakları "doğrulanacak
 | UG maaşı / kâr payı | Sigortalı/sigortasız GF; Abgeltungsteuer |
 | Yıllık/çeyreklik giderler | Aylık paya bölünür ("kenara ayır") |
 | Klarna toplu ödeme | Çift sayım yok (mutabakat) |
-| Ya şöyle olursa? | Senaryo kalemleri; 12 ay mevcut vs senaryo; "kalıcı yap" |
+| Ya şöyle olursa? | Kimde → ekle / değiştir / kaldır; 12 ay mevcut vs senaryo; "gerçek yap" (§10) |
+| Maaş sonraki ay yatar | `payLag`; bütçe yattığı ay, vergi çalışılan ay (§10) |
+| Ay ortasında işe başlama/bitiş | Takvim günü oranı (§10) |
+| Zam, saat/ücret değişimi, fiyat artışı | Tarihli değişiklik listesi (§10) |
+| Sparkasse CSV | Düzenli ödemeler sabit gider önerisi; diğerleri harcama (§11) |
 
-Henüz yok / sınırlı: Faktorverfahren (IV gibi hesaplanır), V/VI üst kademe düzeltmeleri, eyalet değişikliği (yıl sonu ikameti esas),
+Henüz yok / sınırlı: Sonstige Bezüge (13. maaş, prim) ayrı vergilendirme, PDF Kontoauszug okuma, Faktorverfahren (IV gibi hesaplanır), V/VI üst kademe düzeltmeleri, eyalet değişikliği (yıl sonu ikameti esas),
 çocuğun 18 yaş sonrası eğitimde Kindergeld'i (25'e kadar), Kurzarbeit, emeklilik geliri, kira geliri, yatırım (ETF) gelirleri.
 
 ## 9. Sözleşmeli sabit giderler
@@ -136,3 +140,43 @@ Henüz yok / sınırlı: Faktorverfahren (IV gibi hesaplanır), V/VI üst kademe
 - Rundfunkbeitrag 18,36 €/ay, genelde üç ayda bir 55,08 € (bu turda ayrıca doğrulanmadı).
 - Uygulamada: aralık aylık/3/6/12 aylık/tek seferlik; dönemsel ödemeler bütçede aylara bölünür (kapatılabilir);
   asgari süre + fesih süresi → "en geç şu ay feshet"; hazır şablonlar (`src/domain/presets.ts`).
+
+## 10. Maaşın yattığı ay, kısmi ay, zam/değişiklik (3. tur)
+
+- **Maaş ne zaman yatar:** §614 BGB — ücret işten *sonra* ödenir; aylık ücret ay bitince, yani ertesi ayın 1'inde
+  muaccel olur (sözleşme/toplu sözleşme farklı tarih koyabilir). 1 Ağustos'ta başlanan işin ilk maaşı Eylül başında gelir.
+  Kaynak: [buzer.de §614 BGB](https://www.buzer.de/614_BGB.htm), [hensche.de](https://www.hensche.de/Rechtsanwalt_Arbeitsrecht_Gesetze_BGB_p614.html),
+  [Haufe/Thüsing](https://www.haufe.de/id/kommentar/thuesingfrikheiseua-bgb-614-faelligkeit-der-verguetung-HI1997840.html).
+  → Uygulama: gelir başına `payLag` (çalışan gelirlerinde varsayılan 1 = sonraki ay; "aynı ay" seçilebilir).
+- **Vergi yılı:** laufender Arbeitslohn, Lohnzahlungszeitraum'un bittiği yıla sayılır (§38a Abs. 1 S. 2, §11 Abs. 1 S. 4 EStG).
+  Aralık maaşı Ocak'ın ilk 3 haftasında ödenirse yine eski yılın geliridir. Sonstige Bezüge (13. maaş, prim) ödeme yılına sayılır.
+  Kaynak: [Haufe – Zufluss von Arbeitslohn](https://www.haufe.de/id/beitrag/7zufluss-vonarbeitslohn-HI16889363.html),
+  [Haufe §38a](https://www.haufe.de/id/norm/einkommensteuergesetz-38a-hoehe-der-lohnsteuer-HI854593_p38a.html).
+  → Uygulama: bütçe parayı yattığı aya, vergi motoru çalışılan aya yazar. (Sonstige Bezüge ayrımı henüz yok.)
+- **Ay ortasında başlama/bitiş (Teillohnzahlungszeitraum):** işveren 30-gün ya da takvim günü yöntemini seçer;
+  Lohnsteuer Tagestabelle ile gün başına hesaplanır. Kaynak: [lohn-info.de](https://lohn-info.de/lohnsteuerabzug4.html),
+  [Haufe – Neueinstellung im laufenden Monat](https://www.haufe.de/id/beitrag/praxis-beispiele-lohnabrechnungszeitraum-1-neueinstellung-im-laufenden-monat-HI1629359.html),
+  [factorialhr.de](https://factorialhr.de/blog/gehalt-anteilig-berechnen/), [TK – Übergangsbereich bei anteiligem Gehalt](https://www.tk.de/firmenkunden/versicherung/versicherung-faq/versicherung-uebergangsbereich/uebergangsbereich-bei-anteiligem-gehalt-2037914).
+  → Uygulama: takvim günü oranı (çalışılan gün / ayın günü); tam ay neti × oran (Tagestabelle'ye denk yaklaşım).
+- **Zam/değişiklik:** gelire ve sabit gidere tarihli değişiklik listesi (`changes`): o aydan itibaren yeni brüt/net,
+  saatlik ücret ya da haftalık saat; değişiklikler birikimli. Net girilen zam o ayın Steuerklasse'si ile brüte çözülür;
+  bordrodan girilmiş kesintiler (Lohnsteuer vb.) zamdan sonra tahmine döner.
+- **Planla:** kimde (ben/eş) → gelir/gider → ekle / mevcudu değiştir / mevcudu kaldır → ay aralığı. Senaryo gerçek kayda
+  dokunmaz; "Gerçek yap" aynı fonksiyonla (`applyScenarioItem`) kalıcı kayda yazar.
+
+## 11. Sparkasse dökümü (CSV) ve düzenli ödeme tespiti
+
+- **Kontoauszug ≠ CSV:** Kontoauszug resmî dönem dökümüdür (PDF). Umsatz listesi Online-Banking'de (tarayıcıda) hesap →
+  dönem → "Exportieren" → **"Excel (CSV-CAMT V2)"** ile indirilir; mobil uygulamada tam CSV dışa aktarma her zaman yok.
+  Bazı kaynaklara göre arama geçmişi ~90 gün (doğrulanmadı). Kaynak: [imagetotable.ai (Sparkasse)](https://imagetotable.ai/de/blog/extract-sparkasse-kontoauszug-excel),
+  [antwort.net](https://www.antwort.net/a/technologie/wie-kann-ich-in-der-sparkasse-app-einen-csv-export-meiner-transaktionen-durchfuehren.html),
+  [Commerzbank – Umsätze vs. Kontoauszug](https://www.commerzbank.de/service/wie-kann-ich-meine-umsaetze-exportieren/).
+- **Sütunlar (CSV-CAMT V2):** Auftragskonto; Buchungstag; Valutadatum; Buchungstext; Verwendungszweck; Glaeubiger ID;
+  Mandatsreferenz; …; Beguenstigter/Zahlungspflichtiger; IBAN; BIC; Betrag; Waehrung; Info. Ayraç `;`, tarih `dd.mm.yy`,
+  tutar `-1.234,56`, kodlama genelde ISO-8859-1. Ayrıştırıcı sütun adına göre okur (MT940 varyantında Gläubiger/Mandat yok).
+- **Tespit kuralı (uygulama):** SEPA Lastschrift'te Gläubiger-ID + Mandatsreferenz aynı sözleşmeyi gösterir (aynı firmanın
+  iki sözleşmesi ayrılır); Dauerauftrag/diğerlerinde karşı taraf adı. PayPal'da asıl satıcı Verwendungszweck'ten ("Ihr Einkauf bei …").
+  Aynı Mandat içinde tutar ±%15 → fatura (tutar değişiyor), aksi hâlde ±%3 (adla gruplananda ±%1). Ardışık ödemeler arası
+  1/3/6/12 ay → aralık. Kartla ödeme (KARTENZAHLUNG) ve Klarna önerilmez. Son ödemeden bir dönem geçmiş ve yeni ödeme
+  yoksa "bitmiş". Tek ödeme + bilinen yıllık/çeyreklik gider (Rundfunk, sigortalar, Semesterbeitrag) → düşük güvenle öneri.
+- PDF Kontoauszug okuma: cihazda PDF metin çıkarma ağır (pdf.js); şimdilik yok, CSV yolu öneriliyor.

@@ -121,6 +121,7 @@ export function Field({ label, value, onChangeText, keyboardType, placeholder, i
         borderRadius: radius.md, paddingHorizontal: space.md }}>
         <TextInput
           value={value} onChangeText={onChangeText} keyboardType={keyboardType} placeholder={placeholder} autoFocus={autoFocus}
+          accessibilityLabel={label}
           placeholderTextColor={c.muted}
           style={{ flex: 1, paddingVertical: 12, fontSize: 16, color: c.ink }}
         />

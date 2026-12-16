@@ -71,3 +71,38 @@ test('Kalemler > Sabit: önerilen şablonlar listelenir', async () => {
   expect(screen.getByText('Önerilen sabit giderler')).toBeTruthy();
   expect(screen.getByText('Rundfunkbeitrag (GEZ)')).toBeTruthy();
 });
+
+test('Planla: eşin maaşına zam dene → senaryo kaydı, sonra gerçek yap', async () => {
+  const { fireEvent } = require('@testing-library/react-native');
+  const { Alert } = require('react-native');
+  await render(<Plan />);
+  await fireEvent.press(screen.getAllByText('Partnerim')[0]);
+  await fireEvent.press(screen.getByText('Eşin maaşı'));
+  expect(screen.getByText(/Şu an:/)).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('Yeni aylık brüt'), '4000');
+  expect(screen.getByText(/itibarıyla net ≈/)).toBeTruthy();
+  await fireEvent.press(screen.getByText('Ekle'));
+  const sc = taxStore.getState().scenario.find((x) => x.op === 'change')!;
+  expect(sc).toMatchObject({ refId: 'p', owner: 'partner', type: 'income', incomeChange: { entry: { basis: 'gross', amountCents: 400000 } } });
+
+  // Gerçek yap: gelirin değişiklik listesine yazılır, senaryo silinir.
+  const spy = jest.spyOn(Alert, 'alert').mockImplementation((...args: unknown[]) => {
+    const buttons = args[2] as { text: string; onPress?: () => void }[] | undefined;
+    buttons?.find((b) => b.text === 'Gerçek yap')?.onPress?.();
+  });
+  const idx = taxStore.getState().scenario.findIndex((x) => x.id === sc.id);
+  await fireEvent.press(screen.getAllByText('Gerçek yap')[idx]);
+  spy.mockRestore();
+  const inc = taxStore.getState().incomes.find((i) => i.id === 'p')!;
+  expect(inc.changes?.[0]).toMatchObject({ entry: { amountCents: 400000 } });
+  expect(inc.changes?.[0].grossMonthlyCents).toBe(400000);
+  expect(taxStore.getState().scenario.some((x) => x.id === sc.id)).toBe(false);
+});
+
+test('Gelir formu (düzenleme): maaş ayı seçeneği ve zam bölümü', async () => {
+  const { IncomeForm } = require('../src/ui/IncomeForm');
+  const inc = taxStore.getState().incomes.find((i) => i.id === 'w')!;
+  await render(<IncomeForm initial={inc} profile={taxStore.getState().profile} onSave={() => {}} />);
+  expect(screen.getByText('Sonraki ay (ör. 1’inde)')).toBeTruthy();
+  expect(screen.getByText('Zam / değişiklik')).toBeTruthy();
+});

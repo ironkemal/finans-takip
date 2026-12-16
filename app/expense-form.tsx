@@ -1,21 +1,23 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
+import { insertChange } from '../src/domain/changes';
+import { addMonths } from '../src/domain/months';
 import { newId } from '../src/db/id';
 import { DEDUCTION_RULES } from '../src/domain/deductions';
 import { isIsoDate, todayIso } from '../src/domain/dates';
 import { contractStatus } from '../src/domain/contracts';
 import { presetByKey } from '../src/domain/presets';
 import type { TrKey } from '../src/i18n/tr';
-import { monthLabel } from '../src/ui/budgetUi';
+import { MonthField, monthLabel } from '../src/ui/budgetUi';
 import { fmt, type Cents } from '../src/domain/money';
 import { computeTax } from '../src/domain/taxEngine';
 import type { Assignment, ExpenseCategory, Owner, RecurringExpense } from '../src/domain/types';
 import { t } from '../src/i18n';
 import { useTaxData, useTaxInput } from '../src/state/useTaxInput';
-import { Banner, Button, Chips, DateField, Field, FieldLabel, MoneyField, NumberField, Screen, ToggleRow, Txt } from '../src/ui/kit';
+import { Banner, Button, Chips, Collapsible, DateField, Field, FieldLabel, InfoButton, MoneyField, NumberField, Row, Screen, ToggleRow, Txt } from '../src/ui/kit';
 import { assignmentOptions, categoryOptions } from '../src/ui/options';
-import { space } from '../src/ui/theme';
+import { space, useTheme } from '../src/ui/theme';
 
 export default function ExpenseForm() {
   const { id, preset: presetKey } = useLocalSearchParams<{ id?: string; preset?: string }>();
@@ -42,6 +44,10 @@ export default function ExpenseForm() {
   const [paidVia, setPaidVia] = useState<RecurringExpense['paidVia']>(initial?.paidVia ?? 'sparkasse');
   const [owner, setOwner] = useState<Owner>(initial?.owner ?? 'self');
   const hasPartner = !!input?.profile.partner;
+  const c = useTheme();
+  const [changes, setChanges] = useState<{ from: string; amountCents: Cents }[]>(initial?.changes ?? []);
+  const [chFrom, setChFrom] = useState(addMonths(todayIso().slice(0, 7), 1));
+  const [chAmount, setChAmount] = useState<Cents | undefined>();
 
   const pickCategory = (c: ExpenseCategory) => {
     setCategory(c);
@@ -61,6 +67,7 @@ export default function ExpenseForm() {
     spread: interval === 'monthly' || interval === 'once' ? undefined : spread,
     contract: hasContract && interval !== 'once' ? { minTermMonths: term, noticeMonths: notice } : undefined,
     presetKey: initial?.presetKey ?? preset?.key,
+    changes: changes.length ? changes : undefined,
   } : null;
   const status = candidate ? contractStatus(candidate, todayIso().slice(0, 7)) : null;
   const statusText = !status ? null
@@ -75,7 +82,7 @@ export default function ExpenseForm() {
     const others = input.recurring.filter((r) => r.id !== candidate.id);
     return computeTax({ ...input, recurring: [...others, candidate] }).refund - computeTax({ ...input, recurring: others }).refund;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [input, label, amount, interval, start, end, category, assignment, share, owner, spread]);
+  }, [input, label, amount, interval, start, end, category, assignment, share, owner, spread, changes]);
 
   const save = () => {
     if (!candidate) return;
@@ -119,6 +126,25 @@ export default function ExpenseForm() {
           </View>
         ) : null}
         {statusText ? <Banner tone="info" text={statusText} /> : null}
+        {initial && interval !== 'once' ? (
+          <View style={{ gap: space.md }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+              <Txt variant="label">{t('chg.priceTitle')}</Txt>
+              <InfoButton title={t('chg.priceTitle')} text={t('chg.priceInfo')} />
+            </View>
+            {changes.map((ch) => (
+              <Row key={ch.from} left={t('chg.row', { from: monthLabel(ch.from), amount: fmt(ch.amountCents) })}
+                right={<Pressable onPress={() => setChanges(changes.filter((x) => x.from !== ch.from))} hitSlop={10}
+                  accessibilityLabel={t('common.delete')}><Txt color={c.bad}>✕</Txt></Pressable>} />
+            ))}
+            <Collapsible title={t('chg.add')}>
+              <MonthField label={t('chg.from')} value={chFrom} onChange={setChFrom} />
+              <MoneyField key={`pc-${changes.length}`} label={t('plan.newAmount')} cents={chAmount} onChange={setChAmount} />
+              <Button variant="ghost" title={t('common.add')} disabled={!chAmount || chAmount <= 0}
+                onPress={() => { if (chAmount) { setChanges(insertChange(changes, { from: chFrom, amountCents: chAmount })); setChAmount(undefined); } }} />
+            </Collapsible>
+          </View>
+        ) : null}
         <FieldLabel label={t('exp.category')} info={DEDUCTION_RULES[category].hintTr} />
         <Chips options={categoryOptions()} value={category} onChange={pickCategory} />
         <FieldLabel label={t('exp.assignment')} info={t('exp.assignmentInfo')} />

@@ -2,10 +2,12 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { isIsoDate } from '../domain/dates';
 import { fmtRound, type Cents } from '../domain/money';
-import { ctxFor, hourlyToMonthlyCents, referenceMonth, withResolved } from '../domain/netGross';
+import { ctxFor, hourlyToMonthlyCents, referenceMonth } from '../domain/netGross';
+import { isEmployeeKind, payLagOf, resolveIncomeFull } from '../domain/changes';
+import { IncomeChanges } from './IncomeChanges';
 import { todayIso } from '../domain/dates';
 import { getParams } from '../domain/params';
-import type { IncomeKind, IncomeSource, KnownDeductions, Owner, WorkPattern } from '../domain/types';
+import type { IncomeChange, IncomeKind, IncomeSource, KnownDeductions, Owner, WorkPattern } from '../domain/types';
 import { t } from '../i18n';
 import type { TrKey } from '../i18n/tr';
 import { newId } from '../db/id';
@@ -68,6 +70,8 @@ export function IncomeForm({ initial, profile, owner: ownerProp, onSave, onCance
   const [prevRev, setPrevRev] = useState<Cents | undefined>(initial?.business?.previousYearRevenueCents);
   const [klein, setKlein] = useState(initial?.business?.kleinunternehmer ?? false);
   const [ugInsured, setUgInsured] = useState(initial?.ugSalarySocialInsured ?? false);
+  const [payLag, setPayLag] = useState<0 | 1 | undefined>(initial?.payLag);
+  const [changes, setChanges] = useState<IncomeChange[]>(initial?.changes ?? []);
 
   const changeKind = (k: IncomeKind) => { setKind(k); setAmount(defaultAmount(k)); };
 
@@ -89,6 +93,8 @@ export function IncomeForm({ initial, profile, owner: ownerProp, onSave, onCance
   const hourlyEst = useMemo(() => (hourlyGross ? estimateNetMonthly(hourlyGross / 100, kind, ctx) : null), [hourlyGross, kind, ctx]);
 
   const needsDates = kind !== 'ug_dividend';
+  const showLag = isEmployeeKind(kind) || kind === 'benefit';
+  const lagValue = payLag ?? payLagOf({ kind });
   const startOk = !needsDates || isIsoDate(start);
   const endOk = end === '' || isIsoDate(end);
   const amountOk = useHourly ? hourlyGross !== undefined : amount.amountCents !== undefined && amount.amountCents > 0;
@@ -99,6 +105,8 @@ export function IncomeForm({ initial, profile, owner: ownerProp, onSave, onCance
     const base: IncomeSource = {
       id: initial?.id ?? newId(), kind, label: label.trim() || t(`inc.kind.${kind}` as TrKey), owner,
       startDate: needsDates ? start : `${year}-01-01`, endDate: needsDates && end !== '' ? end : undefined,
+      payLag: showLag && payLag !== undefined ? payLag : undefined,
+      changes: changes.length ? changes : undefined,
     };
     if (useHourly) {
       base.hourlyRateCents = rate;
@@ -112,7 +120,7 @@ export function IncomeForm({ initial, profile, owner: ownerProp, onSave, onCance
       const yearly = amount.period === 'monthly' ? amount.amountCents * 12 : amount.amountCents;
       base.business = { type: bizType, expectedRevenueYearlyCents: yearly, hebesatzPct: hebesatz,
         kleinunternehmer: klein, previousYearRevenueCents: prevRev ?? 0 };
-      onSave(base);
+      onSave(resolveIncomeFull(base, profile, params, todayIso().slice(0, 7)));
       return;
     }
     if (isEmployee) base.deductions = known;
@@ -122,7 +130,7 @@ export function IncomeForm({ initial, profile, owner: ownerProp, onSave, onCance
       const wp: WorkPattern = { officeDaysPerWeek: office, homeDaysPerWeek: home, commuteKm: km, weeksPerYear: weeks };
       base.workPattern = wp;
     }
-    onSave(withResolved(base, profile, params, todayIso().slice(0, 7)));
+    onSave(resolveIncomeFull(base, profile, params, todayIso().slice(0, 7)));
   };
 
   const revenueLabel = amount.period === 'monthly' ? t('inc.revenue.monthly') : t('inc.revenue.yearly');
@@ -182,6 +190,13 @@ export function IncomeForm({ initial, profile, owner: ownerProp, onSave, onCance
       )}
 
       {needsDates ? <DateField label={startLabel(kind)} value={start} onChange={setStart} hint={startOk ? undefined : t('inc.dateBad')} /> : null}
+      {showLag ? (
+        <View style={{ gap: space.sm }}>
+          <FieldLabel label={t('inc.payLag')} info={t('inc.payLagInfo')} />
+          <Chips options={[{ value: 1 as const, label: t('inc.payLag.1') }, { value: 0 as const, label: t('inc.payLag.0') }]}
+            value={lagValue} onChange={setPayLag} />
+        </View>
+      ) : null}
 
       {kind === 'werkstudent' && !useHourly ? (
         <NumberField label={t('inc.hours')} value={hours} onChange={setHours} info={t('inc.hoursInfo')} suffix="saat" decimals={1} />
@@ -229,6 +244,10 @@ export function IncomeForm({ initial, profile, owner: ownerProp, onSave, onCance
         {needsDates ? <DateField label={t('inc.endLabel')} value={end} onChange={setEnd} optional hint={endOk ? undefined : t('inc.dateBad')} /> : null}
         <Field label={t('inc.labelOptional')} value={label} onChangeText={setLabel} placeholder={t('inc.labelPlaceholder')} />
       </Collapsible>
+
+      {initial && kind !== 'ug_dividend' ? (
+        <IncomeChanges inc={{ ...initial, kind, owner }} profile={profile} value={changes} onChange={setChanges} />
+      ) : null}
 
       <Button title={t('common.save')} onPress={save} disabled={!valid} />
       {onCancel ? <Button title={t('common.cancel')} variant="ghost" onPress={onCancel} /> : null}
