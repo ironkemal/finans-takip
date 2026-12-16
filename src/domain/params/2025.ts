@@ -13,7 +13,10 @@ export const P2025: TaxParams = {
   social: {
     kvGeneral: 0.146, pv: 0.036, pvChildlessExtra: 0.006, rv: 0.186, av: 0.026,
     bbgKvMonthly: 5512.5, bbgRvMonthly: 8050, minijobLimitMonthly: 556,
+    midijobUpperMonthly: 2000, minijobRvEmployee: 0.036, avgZusatzPct: 2.5, familyInsuranceLimitMonthly: 535,
   },
+  studentInsurance: { baseMonthly: 855, kvFactor: 0.7 },
+  entlastungAlleinerziehende: 4260,
   werbungskostenPauschale: 1230,
   sonderausgabenPauschale: 36,
   homeofficePerDay: 6,

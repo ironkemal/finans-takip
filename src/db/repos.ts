@@ -1,5 +1,5 @@
 import type { Db } from './schema';
-import type { IncomeSource, Profile, RecurringExpense, Transaction } from '../domain/types';
+import type { IncomeSource, MonthActual, Profile, RecurringExpense, ScenarioItem, Transaction } from '../domain/types';
 
 type Row = { json: string };
 
@@ -21,7 +21,10 @@ export function createRepos(db: Db) {
 
     listIncomes: (): IncomeSource[] => parse(db.getAllSync<Row>('SELECT json FROM income_source ORDER BY rowid')),
     upsertIncome: (i: IncomeSource): void => { upsert('income_source', i.id, i); },
-    deleteIncome: (id: string): void => { db.runSync('DELETE FROM income_source WHERE id = ?', id); },
+    deleteIncome: (id: string): void => {
+      db.runSync('DELETE FROM income_source WHERE id = ?', id);
+      db.runSync('DELETE FROM month_actual WHERE key LIKE ?', `%:${id}`);
+    },
 
     listRecurring: (): RecurringExpense[] => parse(db.getAllSync<Row>('SELECT json FROM recurring_expense ORDER BY rowid')),
     upsertRecurring: (e: RecurringExpense): void => { upsert('recurring_expense', e.id, e); },
@@ -48,10 +51,22 @@ export function createRepos(db: Db) {
         t.date, t.importHash ?? null, JSON.stringify(t), t.id);
     },
     deleteTransaction: (id: string): void => { db.runSync('DELETE FROM tx WHERE id = ?', id); },
+    listAllTransactions: (): Transaction[] => parse(db.getAllSync<Row>('SELECT json FROM tx ORDER BY date DESC, rowid DESC')),
+
+    listActuals: (): MonthActual[] => parse(db.getAllSync<Row>('SELECT json FROM month_actual')),
+    setActual(a: MonthActual): void {
+      db.runSync('INSERT INTO month_actual (key, json) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET json = excluded.json',
+        `${a.month}:${a.incomeId}`, JSON.stringify(a));
+    },
+    clearActual: (incomeId: string, month: string): void => { db.runSync('DELETE FROM month_actual WHERE key = ?', `${month}:${incomeId}`); },
+
+    listScenario: (): ScenarioItem[] => parse(db.getAllSync<Row>('SELECT json FROM scenario_item ORDER BY rowid')),
+    upsertScenario: (s: ScenarioItem): void => { upsert('scenario_item', s.id, s); },
+    deleteScenario: (id: string): void => { db.runSync('DELETE FROM scenario_item WHERE id = ?', id); },
 
     deleteAll(): void {
       db.withTransactionSync(() => {
-        for (const t of ['profile', 'income_source', 'recurring_expense', 'tx']) db.runSync(`DELETE FROM ${t}`);
+        for (const t of ['profile', 'income_source', 'recurring_expense', 'tx', 'month_actual', 'scenario_item']) db.runSync(`DELETE FROM ${t}`);
       });
     },
   };

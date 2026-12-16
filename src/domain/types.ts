@@ -5,22 +5,67 @@ export type Bundesland =
   | 'NI' | 'NW' | 'RP' | 'SL' | 'SN' | 'ST' | 'SH' | 'TH';
 export type Assignment = 'private' | 'employment' | 'business';
 
+/**
+ * Sağlık sigortası tipi:
+ * - gkv: işten zorunlu (maaştan % kesilir)
+ * - student: studentische KV (sabit aylık, maaştan kesilmez, kişi kendisi öder)
+ * - family: Familienversicherung (ücretsiz)
+ * - pkv: özel (sabit aylık prim)
+ * - voluntary: gönüllü GKV (serbest çalışan; sabit aylık, kişi öder)
+ */
+export type InsuranceType = 'gkv' | 'student' | 'family' | 'pkv' | 'voluntary';
+export type TaxClass = 1 | 2 | 3 | 4 | 5 | 6;
+
+/** Bir kişiye (sen ya da eş/partner) ait, vergi/sigortayı etkileyen bilgiler. */
+export interface PersonInfo {
+  birthYear: number;
+  churchMember: boolean;
+  healthInsurance: InsuranceType;
+  zusatzbeitragPct: number;
+  /** student/pkv/voluntary için kişinin kendi ödediği aylık KV+PV (boşsa tahmin). */
+  insuranceMonthlyCents?: Cents;
+  student: { enrolled: boolean; kind: 'erststudium' | 'zweitstudium' | 'none'; until?: string };
+  /** Bekârken I (çocukluysa II seçilebilir); evlilikte IV varsayılan, III/V seçilebilir. */
+  taxClassSingle?: 1 | 2;
+  taxClassMarried?: 3 | 4 | 5;
+}
+
+/** Partner/eş ve tarihli yaşam olayları. Evlilik yılı ve sonrası: Zusammenveranlagung (Splitting). */
+export interface Partner extends PersonInfo {
+  name?: string;
+  /** Nikâh tarihi (geçmiş ya da planlanan). Boşsa evli değil. */
+  marriageDate?: string;
+  /** Kalıcı ayrılık tarihi (boşanma değil, ayrı yaşamaya başlama). */
+  separationDate?: string;
+  /** Vefat tarihi (Witwensplitting: o yıl + ertesi yıl). */
+  deathDate?: string;
+  /** Partnerin gelir/giderleri aylık bütçeye dahil mi (ortak kasa). */
+  sharedBudget: boolean;
+}
+
 export interface Profile {
   taxYear: number;
   state: Bundesland;
+  /** Eski alan; artık partner.marriageDate'ten türetilir (bkz. maritalFor). */
   maritalStatus: 'single' | 'married';
   birthYear: number;
   churchMember: boolean;
+  partner?: Partner;
+  /** v1 alanı (yalnız eski veriyi taşımak için okunur). */
   spouse?: {
     churchMember: boolean;
     employed: boolean;
     grossYearlyCents: Cents;
     withheldLohnsteuerCents: Cents;
   };
-  children: { birthYear: number }[];
-  healthInsurance: 'gkv' | 'pkv';
+  /** birthMonth biliniyorsa Kindergeld o aydan başlar. */
+  children: { birthYear: number; birthMonth?: number }[];
+  healthInsurance: InsuranceType;
   zusatzbeitragPct: number; // ör. 2.9
-  student: { enrolled: boolean; kind: 'erststudium' | 'zweitstudium' | 'none' };
+  insuranceMonthlyCents?: Cents;
+  student: { enrolled: boolean; kind: 'erststudium' | 'zweitstudium' | 'none'; until?: string };
+  taxClassSingle?: 1 | 2;
+  taxClassMarried?: 3 | 4 | 5;
   employmentStart?: string; // ISO tarih
   homeofficeDays: number;
   commuteKm: number;
@@ -28,7 +73,10 @@ export interface Profile {
 }
 
 export type IncomeKind =
-  | 'employment' | 'minijob' | 'werkstudent' | 'business' | 'ug_salary' | 'ug_dividend';
+  | 'employment' | 'minijob' | 'werkstudent' | 'business' | 'ug_salary' | 'ug_dividend'
+  | 'benefit' // ALG I, Elterngeld, Krankengeld…: vergisiz ama Progressionsvorbehalt
+  | 'other'; // Kindergeld dışı vergisiz/diğer net gelir (aile desteği, BAföG…)
+export type Owner = 'self' | 'partner';
 
 /** Kullanıcının girdiği biçim: brüt/net ve aylık/yıllık. Formu aynen yeniden açabilmek için saklanır. */
 export interface IncomeEntry {
@@ -54,6 +102,13 @@ export interface IncomeSource {
   id: string;
   kind: IncomeKind;
   label: string;
+  owner?: Owner; // varsayılan self
+  /** İkinci asıl iş (Steuerklasse VI). */
+  secondaryJob?: boolean;
+  /** Saatlik ücretle çalışan (Werkstudent vb.): brüt aylık = ücret × haftalık saat × 52/12. */
+  hourlyRateCents?: Cents;
+  /** Minijob'da RV muafiyeti (Befreiung) seçildi mi. */
+  minijobRvExempt?: boolean;
   grossMonthlyCents?: Cents;
   grossYearlyCents?: Cents;
   startDate?: string;
@@ -63,6 +118,8 @@ export interface IncomeSource {
   entry?: IncomeEntry;
   deductions?: KnownDeductions;
   netMonthlyCents?: Cents; // hesaplanmış/girilmiş aylık net (nakit akışında kullanılır)
+  /** Net↔brüt çözümünün yapıldığı ay (girilen net o ayın Steuerklasse'sine göredir). */
+  resolvedAt?: string;
   weeklyHours?: number; // Werkstudent
   workPattern?: WorkPattern;
   business?: {
@@ -90,6 +147,7 @@ export interface RecurringExpense {
   assignment: Assignment;
   businessSharePct: number;
   paidVia: 'sparkasse' | 'klarna' | 'other';
+  owner?: Owner; // iş gideri kimin Werbungskosten'i (varsayılan self)
 }
 
 export interface Transaction {
@@ -111,4 +169,22 @@ export interface TaxInput {
   incomes: IncomeSource[];
   recurring: RecurringExpense[];
   transactions: Transaction[];
+}
+
+/** Bir gelirin belirli bir aydaki gerçek net tutarı (bordrodan; maaş saatle değiştiğinde). */
+export interface MonthActual {
+  incomeId: string;
+  month: string; // YYYY-MM
+  netCents: Cents;
+}
+
+/** Was-wäre-wenn: kaydedilmemiş varsayımsal gelir/gider (aylık net). */
+export interface ScenarioItem {
+  id: string;
+  label: string;
+  type: 'income' | 'expense';
+  monthlyCents: Cents;
+  start: string; // YYYY-MM
+  end?: string; // YYYY-MM (dahil)
+  active: boolean;
 }

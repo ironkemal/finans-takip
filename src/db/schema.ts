@@ -14,6 +14,9 @@ const MIGRATIONS: string[] = [
    CREATE TABLE recurring_expense (id TEXT PRIMARY KEY, json TEXT NOT NULL);
    CREATE TABLE tx (id TEXT PRIMARY KEY, date TEXT NOT NULL, import_hash TEXT UNIQUE, json TEXT NOT NULL);
    CREATE INDEX tx_date ON tx(date);`,
+  // v2: aylık gerçek gelir (maaş saatle değişince) ve Was-wäre-wenn senaryo kalemleri
+  `CREATE TABLE month_actual (key TEXT PRIMARY KEY, json TEXT NOT NULL);
+   CREATE TABLE scenario_item (id TEXT PRIMARY KEY, json TEXT NOT NULL);`,
 ];
 
 export function migrate(db: Db): void {

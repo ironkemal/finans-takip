@@ -12,6 +12,8 @@ export const tr = {
   'note.verlustvortrag': '{amount} € zarar sonraki yıllara devredilebilir (Verlustfeststellung için beyanname verilmeli).',
   'note.vorauszahlung': 'İşletme kârı var: Finanzamt Vorauszahlung isteyebilir; aylık yaklaşık {monthly} € kenara ayır.',
   'note.estimatedWithholding': 'Kesilen Lohnsteuer bordro girilmediği için tahmin edildi.',
+  'note.gnadensplitting': 'Eşin vefatından sonraki yıl: Splitting tarifesi (Gnadensplitting) uygulandı.',
+  'note.progression': '{amount} € vergisiz Lohnersatzleistung (ALG I, Elterngeld…) Progressionsvorbehalt ile vergi oranını yükseltir.',
   'note.abgeltungSimplified': 'Abgeltungsteuer\'de kilise vergisi indirimi basitleştirildi.',
   'advice.reassign.title': '"{label}" giderini iş gideri yap',
   'advice.reassign.body': 'Bu gider şu an özel sayılıyor. İş gideri olarak atarsan yıl sonu iadene yaklaşık {amount} € eklenir.',

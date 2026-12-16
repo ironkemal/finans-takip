@@ -1,13 +1,15 @@
 import { computeTax } from '../../src/domain/taxEngine';
 import { marginalRate } from '../../src/domain/tariff';
 import { P2026 } from '../../src/domain/params/2026';
-import type { IncomeSource, Profile, RecurringExpense, TaxInput, Transaction } from '../../src/domain/types';
+import type { IncomeSource, Partner, Profile, RecurringExpense, TaxInput, Transaction } from '../../src/domain/types';
 
-const profile: Profile = {
-  taxYear: 2026, state: 'NW', maritalStatus: 'single', birthYear: 1996, churchMember: false,
-  children: [], healthInsurance: 'gkv', zusatzbeitragPct: 2.9,
-  student: { enrolled: false, kind: 'none' }, homeofficeDays: 0, commuteKm: 0, commuteDays: 0,
-};
+import { baseProfile } from '../helpers/profile';
+
+const profile: Profile = baseProfile;
+const partner = (marriageDate?: string): Partner => ({
+  birthYear: 1997, churchMember: false, healthInsurance: 'gkv', zusatzbeitragPct: 2.9,
+  student: { enrolled: false, kind: 'none' }, marriageDate, sharedBudget: true,
+});
 const job = (grossYearly: number): IncomeSource => ({
   id: 'job', kind: 'employment', label: 'Maaş', grossYearlyCents: grossYearly * 100, startDate: '2026-01-01',
 });
@@ -136,4 +138,64 @@ test('bilinen sağlık sigortası tutarı Vorsorge ve sosyal toplamı değiştir
   const base = computeTax(input({ incomes: [job(50000)] }));
   const known = computeTax(input({ incomes: [{ ...job(50000), deductions: { kvPvMonthlyCents: 60000 } }] }));
   expect(known.social.total).toBeGreaterThan(base.social.total);
+});
+
+// ---- v2: yaşam olayları ve kısmi yıl (araştırma notları §2)
+
+test('yılın bir kısmında çalışma: aylık kesinti 12 ay varsayar → iade', () => {
+  const full = computeTax(input({ incomes: [{ ...job(0), grossYearlyCents: undefined, grossMonthlyCents: 400000 }] }));
+  const part = computeTax(input({ incomes: [{ ...job(0), grossYearlyCents: undefined, grossMonthlyCents: 400000, startDate: '2026-04-01' }] }));
+  expect(Math.abs(full.refund)).toBeLessThan(50);
+  expect(part.refund).toBeGreaterThan(400); // 9 ay × aylık vergi > 36.000 € üzerindeki yıllık vergi
+});
+
+test('Nisan\'da başlayan partner, Ocak 2027 nikâh: 2026 yalnız ben; 2027 ortak + Splitting', () => {
+  const pt = partner('2027-01-08');
+  const incomes: IncomeSource[] = [
+    { ...job(0), grossYearlyCents: undefined, grossMonthlyCents: 150000, kind: 'werkstudent' },
+    { id: 'p', kind: 'employment', label: 'Eş', owner: 'partner', grossMonthlyCents: 350000, startDate: '2026-04-01' },
+  ];
+  const y26 = computeTax(input({ profile: { ...profile, partner: pt }, incomes }));
+  expect(y26.scope).toBe('self');
+  expect(y26.splitting).toBe(false);
+  const partner26 = computeTax(input({ profile: { ...profile, partner: pt }, incomes }), [], 'partner');
+  expect(partner26.scope).toBe('partner');
+  expect(partner26.refund).toBeGreaterThan(300); // Nisan başlangıcı → fazla kesinti
+  const y27 = computeTax(input({ profile: { ...profile, taxYear: 2027, partner: pt }, incomes }));
+  expect(y27.scope).toBe('joint');
+  expect(y27.splitting).toBe(true);
+  expect(y27.werbungskosten.pauschale).toBe(2460); // kişi başı Pauschbetrag
+});
+
+test('evlilikte Splitting: tek gelirli çift daha az vergi öder', () => {
+  const single = computeTax(input({ incomes: [job(60000)] }));
+  const married = computeTax(input({ profile: { ...profile, partner: partner('2026-06-01') }, incomes: [job(60000)] }));
+  expect(married.est).toBeLessThan(single.est);
+  expect(married.refund).toBeGreaterThan(1000); // yıl içinde I/IV ile kesildi
+});
+
+test('Progressionsvorbehalt: ALG I vergiyi artırır ama kendisi vergilenmez', () => {
+  const base = computeTax(input({ incomes: [{ ...job(0), grossYearlyCents: undefined, grossMonthlyCents: 300000, startDate: '2026-07-01' }] }));
+  const alg = computeTax(input({ incomes: [
+    { ...job(0), grossYearlyCents: undefined, grossMonthlyCents: 300000, startDate: '2026-07-01' },
+    { id: 'alg', kind: 'benefit', label: 'ALG I', grossMonthlyCents: 150000, startDate: '2026-01-01', endDate: '2026-06-30' },
+  ] }));
+  expect(alg.progression.benefits).toBe(9000);
+  expect(alg.est).toBeGreaterThan(base.est);
+  expect(alg.zvE).toBe(base.zvE);
+});
+
+test('öğrenci sigortası primi Vorsorge olarak düşülür', () => {
+  const ws: IncomeSource = { id: 'w', kind: 'werkstudent', label: 'WS', grossMonthlyCents: 150000, startDate: '2026-01-01' };
+  const st = computeTax(input({ profile: { ...profile, healthInsurance: 'student', student: { enrolled: true, kind: 'erststudium' } }, incomes: [ws] }));
+  expect(st.sonderausgaben.vorsorge).toBeGreaterThan(12 * 140);
+});
+
+test('eski (v1) evli profil otomatik taşınır', () => {
+  const r = computeTax(input({
+    profile: { ...profile, maritalStatus: 'married', spouse: { churchMember: false, employed: true, grossYearlyCents: 3000000, withheldLohnsteuerCents: 0 } },
+    incomes: [job(60000)],
+  }));
+  expect(r.scope).toBe('joint');
+  expect(r.werbungskosten.pauschale).toBe(2460);
 });

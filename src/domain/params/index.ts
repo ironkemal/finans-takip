@@ -13,7 +13,18 @@ export interface TaxParams {
   social: {
     kvGeneral: number; pv: number; pvChildlessExtra: number; rv: number; av: number;
     bbgKvMonthly: number; bbgRvMonthly: number; minijobLimitMonthly: number;
+    /** Übergangsbereich (Midijob) üst sınırı; alt sınır = minijobLimitMonthly. */
+    midijobUpperMonthly: number;
+    /** Minijob'da çalışanın RV payı (18,6 − 15 = 3,6 %). */
+    minijobRvEmployee: number;
+    avgZusatzPct: number;
+    /** Familienversicherung gelir sınırı (aylık). */
+    familyInsuranceLimitMonthly: number;
   };
+  /** Studentische KV: taban = BAföG Bedarfssatz; KV = taban × genel oran × 0,7 + taban × Zusatz; PV = taban × PV oranı. */
+  studentInsurance: { baseMonthly: number; kvFactor: number };
+  /** Alleinerziehende Entlastungsbetrag (Steuerklasse II). */
+  entlastungAlleinerziehende: number;
   werbungskostenPauschale: number;
   sonderausgabenPauschale: number;
   homeofficePerDay: number;

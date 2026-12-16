@@ -15,7 +15,10 @@ export const P2026: TaxParams = {
   social: {
     kvGeneral: 0.146, pv: 0.036, pvChildlessExtra: 0.006, rv: 0.186, av: 0.026,
     bbgKvMonthly: 5812.5, bbgRvMonthly: 8450, minijobLimitMonthly: 603,
+    midijobUpperMonthly: 2000, minijobRvEmployee: 0.036, avgZusatzPct: 2.9, familyInsuranceLimitMonthly: 565,
   },
+  studentInsurance: { baseMonthly: 855, kvFactor: 0.7 },
+  entlastungAlleinerziehende: 4260,
   werbungskostenPauschale: 1230,
   sonderausgabenPauschale: 36,
   homeofficePerDay: 6,

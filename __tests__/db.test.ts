@@ -16,7 +16,7 @@ const tx = (id: string, date: string, hash?: string): Transaction => ({
 test('migrasyon user_version ayarlar ve tekrar çalışınca bozulmaz', () => {
   const db = memoryDb();
   migrate(db);
-  expect(db.getFirstSync<{ user_version: number }>('PRAGMA user_version')!.user_version).toBe(1);
+  expect(db.getFirstSync<{ user_version: number }>('PRAGMA user_version')!.user_version).toBe(2);
 });
 
 test('profil kaydet/oku', () => {
