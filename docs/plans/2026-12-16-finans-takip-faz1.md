@@ -15,6 +15,8 @@ expo-file-system, papaparse (CSV), zustand (UI durumu), jest-expo, @testing-libr
 
 **Spec:** `docs/specs/2026-12-16-finans-takip-design.md` — önce onu oku.
 
+**Durum:** Görev 1–8 tamamlandı (testler yeşil). Sıradaki: Görev 9.
+
 ## Genel kısıtlar
 
 - Tutarlar veritabanında ve motor arayüzünde **integer cent**. Tarife fonksiyonları içeride euro kullanır.
@@ -287,7 +289,7 @@ Akış (spec §6): sosyal → employment Einkünfte (brüt − max(Pauschale, ge
   1. Bekar, NW, kilise yok, 50.000 € brüt, gider yok, withheld = motorun kendi tahmini → `refund` ≈ 0 (±50 €).
   2. Aynı + `business` gelir 0, AI aboneliği 40 €/ay (business %100) → `verlustausgleich === 480`, `refund > 0` ve ≈ 480 × marjinal oran (±5 €).
   3. Öğrenci (erststudium), Werkstudent 15.000 €, studium masrafı 1.500 € → zvE < GFB, est 0, not "Erststudium masrafı bu yıl etkisiz, devredilmez".
-  4. Zweitstudium aynı durum → `verlustvortrag > 0`.
+  4. Zweitstudium: (a) gelir yokken 1.500 € masraf → `verlustvortrag === 1500`; (b) maaşla birlikte Werbungskosten olarak düşer.
   5. Evli, eş 0 gelir, 60.000 € → splitting true, est < bekar durum.
   6. Gewerbe kâr 60.000 + maaş 50.000, Hebesatz 400 → gewSt 4968, anrechnung ≤ est.
 - [ ] commit `feat(domain): yıllık vergi motoru`.
