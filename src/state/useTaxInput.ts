@@ -1,10 +1,11 @@
+import { useMemo } from 'react';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import { getRepos } from '../db/client';
 import type { Repos } from '../db/repos';
 import { advise, type Advice } from '../domain/advice';
 import { computeTax, type TaxResult } from '../domain/taxEngine';
-import type { IncomeSource, Profile, RecurringExpense, Transaction } from '../domain/types';
+import type { IncomeSource, Profile, RecurringExpense, TaxInput, Transaction } from '../domain/types';
 
 export interface TaxState {
   loaded: boolean;
@@ -70,3 +71,18 @@ export function createTaxStore(repos: () => Repos) {
 const store = createTaxStore(getRepos);
 export const useTaxInput = <T,>(selector: (s: TaxState) => T): T => useStore(store, selector);
 export const taxStore = store;
+
+/** Ekranlar için: profil varsa birleşik vergi girdisi + sonuç + öneriler. */
+export function useTaxData(): { input: TaxInput | null; result: TaxResult | null; advice: Advice[] } {
+  const profile = useTaxInput((s) => s.profile);
+  const incomes = useTaxInput((s) => s.incomes);
+  const recurring = useTaxInput((s) => s.recurring);
+  const transactions = useTaxInput((s) => s.transactions);
+  const result = useTaxInput((s) => s.result);
+  const advice = useTaxInput((s) => s.advice);
+  const input = useMemo(
+    () => (profile ? { profile, incomes, recurring, transactions } : null),
+    [profile, incomes, recurring, transactions],
+  );
+  return { input, result, advice };
+}

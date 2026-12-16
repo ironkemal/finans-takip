@@ -15,7 +15,7 @@ expo-file-system, papaparse (CSV), zustand (UI durumu), jest-expo, @testing-libr
 
 **Spec:** `docs/specs/2026-12-16-finans-takip-design.md` — önce onu oku.
 
-**Durum:** Görev 1–11 tamamlandı (testler yeşil; DB katmanı better-sqlite3 ile test edilir). Sıradaki: Görev 12 (sihirbaz/UI).
+**Durum:** Görev 1–14 kod olarak tamamlandı (testler yeşil, Android bundle derleniyor). Sıradaki: Görev 15 (APK iş akışı), 16 (son doğrulama). UI cihazda henüz elle denenmedi.
 
 ## Genel kısıtlar
 

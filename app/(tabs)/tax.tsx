@@ -1,0 +1,73 @@
+import { View } from 'react-native';
+import { fmt } from '../../src/domain/money';
+import { t } from '../../src/i18n';
+import { useTaxData } from '../../src/state/useTaxInput';
+import { Banner, Card, InfoButton, MoneyText, Row, Screen, Txt } from '../../src/ui/kit';
+import { space, useTheme } from '../../src/ui/theme';
+
+const cents = (eur: number) => Math.round(eur * 100);
+
+function Line({ label, eur, info, strong, negative }: { label: string; eur: number; info?: string; strong?: boolean; negative?: boolean }) {
+  return (
+    <Row
+      left={<View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
+        <Txt style={strong ? { fontWeight: '700' } : undefined}>{label}</Txt>
+        {info ? <InfoButton title={label} text={info} /> : null}
+      </View>}
+      right={<Txt style={{ fontWeight: strong ? '700' : '500' }}>{(negative && eur > 0 ? '− ' : '') + fmt(cents(eur))}</Txt>}
+    />
+  );
+}
+
+export default function Tax() {
+  const c = useTheme();
+  const { result: r, advice } = useTaxData();
+  if (!r) return <Screen><Txt>{t('tax.empty')}</Txt></Screen>;
+  const refund = r.refund >= 0;
+
+  return (
+    <Screen>
+      <Txt variant="title">{t('tax.title')}</Txt>
+      <Txt variant="muted">{t('tax.year', { year: r.year })}</Txt>
+      {!r.paramsExact ? <Banner text={t('tax.paramsWarn')} /> : null}
+
+      <Card style={{ backgroundColor: c.accentSoft, alignItems: 'flex-start' }}>
+        <Txt variant="label">{refund ? t('tax.refund') : t('tax.payment')}</Txt>
+        <MoneyText cents={cents(Math.abs(r.refund))} size={38} color={refund ? c.good : c.bad} />
+        <Txt variant="muted">{t('tax.marginal', { rate: (r.marginalRate * 100).toFixed(0) })}</Txt>
+      </Card>
+
+      <Card>
+        <Txt variant="h2">{t('tax.breakdown')}</Txt>
+        <Line label={t('tax.einkEmployment')} eur={r.einkuenfte.employment} />
+        <Line label={t('tax.wk')} eur={r.werbungskosten.used} info={t('tax.wkInfo')} />
+        <Line label={t('tax.einkBusiness')} eur={r.einkuenfte.business} />
+        {r.verlustausgleich > 0 ? <Line label={t('tax.verlustausgleich')} eur={r.verlustausgleich} info={t('tax.verlustInfo')} negative /> : null}
+        <Line label={t('tax.vorsorge')} eur={r.sonderausgaben.vorsorge} negative />
+        {r.sonderausgaben.studium > 0 ? <Line label={t('tax.studium')} eur={r.sonderausgaben.studium} negative /> : null}
+        <Line label={t('tax.zvE')} eur={r.zvE} strong />
+        <Line label={t('tax.est')} eur={r.est} />
+        {r.gewerbe.anrechnung > 0 ? <Line label={t('tax.anrechnung')} eur={r.gewerbe.anrechnung} negative /> : null}
+        <Line label={t('tax.soli')} eur={r.soli} />
+        {r.kirchensteuer > 0 ? <Line label={t('tax.church')} eur={r.kirchensteuer} /> : null}
+        {r.abgeltung.tax > 0 ? <Line label={t('tax.abgeltung')} eur={r.abgeltung.tax + r.abgeltung.soli + r.abgeltung.church} /> : null}
+        <Line label={t('tax.total')} eur={r.totalTax} strong />
+        <Line label={`${t('tax.withheld')}${r.withheld.estimated ? ` (${t('tax.withheldEst')})` : ''}`} eur={r.withheld.lohnsteuer} />
+        {r.gewerbe.gewSt > 0 ? <Line label={t('tax.gewSt')} eur={r.gewerbe.gewSt} /> : null}
+        <Line label={t('tax.social')} eur={r.social.total} />
+      </Card>
+
+      {advice.length > 0 ? <Txt variant="label">{t('tax.advice')}</Txt> : null}
+      {advice.map((a) => (
+        <Card key={a.id}>
+          <Txt variant="h2">{a.titleTr}</Txt>
+          <Txt variant="muted">{a.bodyTr}</Txt>
+        </Card>
+      ))}
+
+      {r.notes.length > 0 ? <Txt variant="label">{t('tax.notes')}</Txt> : null}
+      {r.notes.map((n) => <Banner key={n} tone="info" text={n} />)}
+      <Txt variant="muted">{t('tax.disclaimer')}</Txt>
+    </Screen>
+  );
+}
