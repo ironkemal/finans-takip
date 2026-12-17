@@ -24,6 +24,8 @@ export interface PersonInfo {
   zusatzbeitragPct: number;
   /** student/pkv/voluntary için kişinin kendi ödediği aylık KV+PV (boşsa tahmin). */
   insuranceMonthlyCents?: Cents;
+  /** Kendi ödediği sigortanın başladığı ay (YYYY-MM); önceki aylarda gider sayılmaz. */
+  insuranceSince?: string;
   student: { enrolled: boolean; kind: 'erststudium' | 'zweitstudium' | 'none'; until?: string };
   /** Bekârken I (çocukluysa II seçilebilir); evlilikte IV varsayılan, III/V seçilebilir. */
   taxClassSingle?: 1 | 2;
@@ -63,6 +65,9 @@ export interface Profile {
   healthInsurance: InsuranceType;
   zusatzbeitragPct: number; // ör. 2.9
   insuranceMonthlyCents?: Cents;
+  insuranceSince?: string;
+  /** Banka hesabının sahibi (adı soyadı): kendi hesapların arası transferler harcama/gelir sayılmaz. */
+  accountHolder?: string;
   student: { enrolled: boolean; kind: 'erststudium' | 'zweitstudium' | 'none'; until?: string };
   taxClassSingle?: 1 | 2;
   taxClassMarried?: 3 | 4 | 5;
@@ -156,7 +161,8 @@ export interface IncomeSource {
 export type ExpenseCategory =
   | 'software_ai' | 'phone_internet' | 'hardware' | 'education_literature' | 'study_fees'
   | 'rent' | 'utilities' | 'groceries' | 'insurance_liability' | 'household_services'
-  | 'donation' | 'transport' | 'leisure' | 'other';
+  | 'donation' | 'transport' | 'leisure' | 'other'
+  | 'car' | 'eating_out' | 'shopping' | 'health' | 'travel' | 'public_fees' | 'people' | 'cash';
 
 export interface RecurringExpense {
   id: string;
@@ -195,6 +201,8 @@ export interface Transaction {
   isKlarnaSettlement: boolean;
   importHash?: string;
   matchedRecurringId?: string;
+  /** Kullanıcı elle düzeltti: aynı döküm tekrar alınınca üzerine yazılmaz. */
+  edited?: boolean;
 }
 
 export interface TaxInput {

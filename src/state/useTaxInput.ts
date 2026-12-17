@@ -31,9 +31,11 @@ export interface TaxState {
   upsertRecurring(e: RecurringExpense): void;
   deleteRecurring(id: string): void;
   addTransactions(rows: Transaction[]): { inserted: number; skipped: number };
+  syncImported(rows: Transaction[], drop: string[]): { inserted: number; updated: number };
   updateTransaction(t: Transaction): void;
   deleteTransaction(id: string): void;
   setActual(a: MonthActual): void;
+  setActuals(list: MonthActual[]): void;
   clearActual(incomeId: string, month: string): void;
   upsertScenario(s: ScenarioItem): void;
   deleteScenario(id: string): void;
@@ -99,9 +101,11 @@ export function createTaxStore(repos: () => Repos) {
       upsertRecurring: (e) => { repos().upsertRecurring(e); refresh(); },
       deleteRecurring: (id) => { repos().deleteRecurring(id); refresh(); },
       addTransactions: (rows) => { const r = repos().insertTransactions(rows); refresh(); return r; },
+      syncImported: (rows, drop) => { const r = repos().syncImported(rows, drop); refresh(); return r; },
       updateTransaction: (t) => { repos().updateTransaction(t); refresh(); },
       deleteTransaction: (id) => { repos().deleteTransaction(id); refresh(); },
       setActual: (a) => { repos().setActual(a); refresh(); },
+      setActuals: (list) => { const r = repos(); for (const a of list) r.setActual(a); refresh(); },
       clearActual: (id, m) => { repos().clearActual(id, m); refresh(); },
       upsertScenario: (s) => { repos().upsertScenario(s); refresh(); },
       deleteScenario: (id) => { repos().deleteScenario(id); refresh(); },

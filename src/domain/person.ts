@@ -11,6 +11,7 @@ export interface Person {
   insurance: InsuranceType;
   zusatzPct: number;
   insuranceMonthlyCents?: Cents;
+  insuranceSince?: string;
   childless: boolean;
   student: PersonInfo['student'];
   taxClassSingle?: 1 | 2;
@@ -26,12 +27,13 @@ export function personOf(profile: Profile, owner: Owner = 'self'): Person {
   const src: PersonInfo = owner === 'partner' && profile.partner ? profile.partner : {
     birthYear: profile.birthYear, churchMember: profile.churchMember, healthInsurance: profile.healthInsurance,
     zusatzbeitragPct: profile.zusatzbeitragPct, insuranceMonthlyCents: profile.insuranceMonthlyCents,
+    insuranceSince: profile.insuranceSince,
     student: profile.student, taxClassSingle: profile.taxClassSingle, taxClassMarried: profile.taxClassMarried,
   };
   return {
     owner, birthYear: src.birthYear, churchMember: src.churchMember, state: profile.state,
     insurance: src.healthInsurance ?? 'gkv', zusatzPct: src.zusatzbeitragPct ?? 2.9,
-    insuranceMonthlyCents: src.insuranceMonthlyCents, childless, student: src.student ?? { enrolled: false, kind: 'none' },
+    insuranceMonthlyCents: src.insuranceMonthlyCents, insuranceSince: src.insuranceSince, childless, student: src.student ?? { enrolled: false, kind: 'none' },
     taxClassSingle: src.taxClassSingle, taxClassMarried: src.taxClassMarried,
   };
 }

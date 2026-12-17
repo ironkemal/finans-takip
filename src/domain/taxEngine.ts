@@ -147,7 +147,7 @@ export function computeTax(input: TaxInput, actuals: MonthActual[] = [], who: 'a
     const per = persons[o];
     const monthly = E(ownInsuranceMonthlyCents(per, year, p));
     if (monthly <= 0 || kvDeducted[o]) continue;
-    const n = per.insurance === 'student' ? activeMonths(undefined, per.student.until, year) : 12;
+    const n = per.insurance === 'student' ? activeMonths(per.insuranceSince, per.student.until, year) : activeMonths(per.insuranceSince, undefined, year);
     vorsorge += monthly * n;
   }
 

@@ -126,6 +126,7 @@ export function monthBudget(
   for (const o of owners) {
     const per = personOf(profile, o);
     if (per.insurance === 'student' && per.student.until && per.student.until.slice(0, 7) < month) continue;
+    if (per.insuranceSince && month < per.insuranceSince) continue;
     const ins = ownInsuranceMonthlyCents(per, y, p);
     if (ins > 0) {
       fixedLines.push({ key: `auto:ins:${o}`, label: `ins:${per.insurance}`, cents: ins, tag: 'auto', owner: o });

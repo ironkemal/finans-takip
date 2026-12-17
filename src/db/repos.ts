@@ -46,6 +46,36 @@ export function createRepos(db: Db) {
       });
       return { inserted, skipped: rows.length - inserted };
     },
+    /**
+     * Döküm aktarımı: yeni satırları ekler; daha önce alınmış satırda eksik bağlantıyı/kategoriyi tamamlar
+     * (elle düzeltilene dokunmaz). `drop`: artık harcama sayılmayan eski satırlar (kendi hesabına transfer, iade).
+     */
+    syncImported(rows: Transaction[], drop: string[]): { inserted: number; updated: number } {
+      let inserted = 0, updated = 0;
+      db.withTransactionSync(() => {
+        const old = new Map(parse<Transaction>(db.getAllSync<Row>('SELECT json FROM tx WHERE import_hash IS NOT NULL'))
+          .map((t) => [t.importHash as string, t]));
+        for (const h of drop) {
+          const o = old.get(h);
+          if (o && !o.edited) updated += db.runSync('DELETE FROM tx WHERE id = ?', o.id).changes;
+        }
+        for (const t of rows) {
+          const o = old.get(t.importHash ?? '');
+          if (!o) {
+            inserted += db.runSync('INSERT OR IGNORE INTO tx (id, date, import_hash, json) VALUES (?, ?, ?, ?)',
+              t.id, t.date, t.importHash ?? null, JSON.stringify(t)).changes;
+            continue;
+          }
+          const next: Transaction = { ...o, matchedRecurringId: o.matchedRecurringId ?? t.matchedRecurringId,
+            ...(o.edited ? {} : { label: t.label, category: t.category, isKlarnaSettlement: t.isKlarnaSettlement }) };
+          const json = JSON.stringify(next);
+          if (json !== JSON.stringify({ ...o, matchedRecurringId: o.matchedRecurringId })) {
+            updated += db.runSync('UPDATE tx SET json = ? WHERE id = ?', json, o.id).changes;
+          }
+        }
+      });
+      return { inserted, updated };
+    },
     updateTransaction(t: Transaction): void {
       db.runSync('UPDATE tx SET date = ?, import_hash = ?, json = ? WHERE id = ?',
         t.date, t.importHash ?? null, JSON.stringify(t), t.id);

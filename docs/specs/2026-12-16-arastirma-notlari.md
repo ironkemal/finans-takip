@@ -180,3 +180,23 @@ Henüz yok / sınırlı: Sonstige Bezüge (13. maaş, prim) ayrı vergilendirme,
   1/3/6/12 ay → aralık. Kartla ödeme (KARTENZAHLUNG) ve Klarna önerilmez. Son ödemeden bir dönem geçmiş ve yeni ödeme
   yoksa "bitmiş". Tek ödeme + bilinen yıllık/çeyreklik gider (Rundfunk, sigortalar, Semesterbeitrag) → düşük güvenle öneri.
 - PDF Kontoauszug okuma: cihazda PDF metin çıkarma ağır (pdf.js); şimdilik yok, CSV yolu öneriliyor.
+
+## 12. Gerçek bir döküm üzerinde kurallar (17.12.2026, 2 yıllık CSV-CAMT V2)
+
+Kaynak: gerçek bir Sparkasse dökümünün yerelde incelenmesi (dosya depoya konmaz, `.gitignore` tüm CSV'leri dışlar). §11'deki
+tespit kuralının yerine geçer.
+
+- **Sözleşme anahtarı:** sigortacı tüm poliçeleri tek Mandat ile çeker; ayıran numara açıklamadadır ("VS 123…", "Vertrag …",
+  "Vertragskonto …"). Sıra: sözleşme no → Gläubiger-ID + Mandat → ad. Kfz-Steuer plakaya göre, Rundfunk tek sözleşme.
+- **Aralık:** ay sayısı yerine ödemeler arası gün (14 gün / ay / 3 / 6 / 12 ay); aralıkların en az %60'ı uymalı. Ay sonu çekimi
+  bir aya iki ödeme düşürebilir. 14 günlük abonelik ×26/12 ile aylığa çevrilir.
+- **Zam:** yeni tutar sonraki ödemede de sürüyorsa `changes` kaydı; tek seferlik sapma "tutar değişiyor".
+- **Elle yapılan havale** (kira, Semesterbeitrag, taksit) de sabit giderdir: ad ile gruplanır, çoğu ödeme aynı tutarda olmalı.
+  Kişiye düzenli havale önerilir ama seçili gelmez (borç olabilir).
+- **Klarna:** "Purchase at X" tek mağaza ödemesidir (kategorisi bellidir); "Purchase at Klarna" ve "22KLARNA5" topludur.
+- **Gelir:** Buchungstext LOHN/GEHALT = bordro; çalışılan ay açıklamadan ("11/26", "/2512", "/202505"), her ayın gerçek neti
+  `month_actual`'a yazılır, aradaki ödemesiz ay 0'dır. BAföG yattığı aya yazılır (vergisiz, EStG §3 Nr. 11).
+- **Öğrenci sigortası:** kasa "BEITRAG MMYY-MMYY" yazar; toplu ilk çekim ay sayısına bölünür, ilk dönem `insuranceSince` olur
+  (öncesinde aile sigortası olabilir).
+- **Sayılmayanlar:** hesap sahibinin kendi adına transferleri, iade edilen Lastschrift/havale çifti, kişilerden gelen tek tük para.
+  Firma iadesi eksi harcamadır.

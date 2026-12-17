@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { fmt } from '../../src/domain/money';
 import { t } from '../../src/i18n';
 import { MONTHS_TR } from '../../src/i18n/months';
@@ -64,7 +64,6 @@ function Spending() {
   const c = useTheme();
   const [year, setYear] = useState(new Date().getFullYear());
   const all = useTaxInput((s) => s.transactions);
-  const del = useTaxInput((s) => s.deleteTransaction);
   const [month, setMonthRaw] = useState(() => new Date().getMonth() + 1);
   const setMonth = (m: number) => {
     if (m === 12 && month === 1) setYear(year - 1);
@@ -87,10 +86,7 @@ function Spending() {
       <Button variant="ghost" title={t('exp.import')} onPress={() => router.push('/import-csv')} />
       {list.length === 0 ? <Txt variant="muted">{t('exp.spending.none')}</Txt> : null}
       {list.map((x) => (
-        <Card key={x.id} onPress={() => Alert.alert(t('common.confirmDelete'), `${x.label} · ${fmt(x.amountCents)}`, [
-          { text: t('common.cancel'), style: 'cancel' },
-          { text: t('common.delete'), style: 'destructive', onPress: () => del(x.id) },
-        ])}>
+        <Card key={x.id} onPress={() => router.push({ pathname: '/quick-add', params: { id: x.id } })}>
           <Row left={<Txt style={{ fontWeight: '600' }}>{x.label}</Txt>} right={fmt(x.amountCents)} />
           <Txt variant="muted" color={x.isKlarnaSettlement || x.matchedRecurringId ? c.warn : undefined}>
             {x.date.slice(8, 10)}.{x.date.slice(5, 7)} · {categoryLabel(x.category)}

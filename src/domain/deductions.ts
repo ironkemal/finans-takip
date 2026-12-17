@@ -35,6 +35,14 @@ export const DEDUCTION_RULES: Record<ExpenseCategory, DeductionRule> = {
     hintTr: 'Bağışlar Sonderausgabe olarak düşülür.' },
   transport: { defaultAssignment: 'private', treatment: 'none', sharePctDefault: 0, hintTr: 'Özel ulaşım düşülmez. İşe gidiş km üzerinden Profilde girilir.' },
   leisure: { defaultAssignment: 'private', treatment: 'none', sharePctDefault: 0, hintTr: 'Eğlence özel giderdir.' },
+  car: { defaultAssignment: 'private', treatment: 'none', sharePctDefault: 0, hintTr: 'Araba masrafı özel giderdir; işe gidiş km üzerinden ayrıca hesaplanır.' },
+  eating_out: { defaultAssignment: 'private', treatment: 'none', sharePctDefault: 0, hintTr: 'Dışarıda yemek özel giderdir.' },
+  shopping: { defaultAssignment: 'private', treatment: 'none', sharePctDefault: 0, hintTr: 'Alışveriş özel giderdir.' },
+  health: { defaultAssignment: 'private', treatment: 'none', sharePctDefault: 0, hintTr: 'Sağlık masrafı özel giderdir.' },
+  travel: { defaultAssignment: 'private', treatment: 'none', sharePctDefault: 0, hintTr: 'Seyahat özel giderdir.' },
+  public_fees: { defaultAssignment: 'private', treatment: 'none', sharePctDefault: 0, hintTr: 'Resmî harç ve cezalar özel giderdir.' },
+  people: { defaultAssignment: 'private', treatment: 'none', sharePctDefault: 0, hintTr: 'Kişilere gönderilen para (borç, destek) özel giderdir.' },
+  cash: { defaultAssignment: 'private', treatment: 'none', sharePctDefault: 0, hintTr: 'Nakit çekim: neye harcandığı bilinmez, özel sayılır.' },
   other: { defaultAssignment: 'private', treatment: 'none', sharePctDefault: 0, hintTr: 'Özel gider.' },
 };
 

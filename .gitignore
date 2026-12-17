@@ -39,3 +39,8 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# banka dökümleri (kişisel veri) asla commit edilmez
+*.[cC][sS][vV]
+!__tests__/fixtures/*.csv
+/private/

@@ -13,7 +13,8 @@ export const STATE_OPTIONS: { value: Bundesland; label: string }[] = [
 
 export const CATEGORIES: ExpenseCategory[] = [
   'software_ai', 'phone_internet', 'hardware', 'education_literature', 'study_fees', 'rent', 'utilities', 'groceries',
-  'insurance_liability', 'household_services', 'donation', 'transport', 'leisure', 'other',
+  'insurance_liability', 'household_services', 'donation', 'transport', 'car', 'travel', 'eating_out', 'shopping',
+  'leisure', 'health', 'public_fees', 'people', 'cash', 'other',
 ];
 export const categoryLabel = (c: ExpenseCategory): string => t(`cat.${c}` as TrKey);
 export const categoryOptions = (list: ExpenseCategory[] = CATEGORIES) =>

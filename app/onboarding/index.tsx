@@ -30,9 +30,10 @@ const yearOk = (s: string) => /^(19|20)\d{2}$/.test(s);
 const PRESETS = EXPENSE_PRESETS.filter((p) => ['home', 'telecom', 'mobility', 'study', 'insurance', 'subs'].includes(p.group));
 
 /** Bir kişinin sigorta seçimi + (sabit primli tiplerde) aylık tutar. */
-function InsuranceBlock({ label, type, setType, monthly, setMonthly, zusatz, setZusatz, computed }: {
+function InsuranceBlock({ label, type, setType, monthly, setMonthly, zusatz, setZusatz, computed, since, setSince }: {
   label: string; type: InsuranceType; setType: (v: InsuranceType) => void; monthly: Cents | undefined;
   setMonthly: (c: Cents | undefined) => void; zusatz: number; setZusatz: (n: number) => void; computed: Cents;
+  since: string; setSince: (ym: string) => void;
 }) {
   const fixedPremium = type === 'student' || type === 'pkv' || type === 'voluntary';
   return (
@@ -47,6 +48,10 @@ function InsuranceBlock({ label, type, setType, monthly, setMonthly, zusatz, set
           placeholder={computed > 0 ? fmtRound(computed).replace(' €', '') : undefined}
           hint={type === 'student' ? t('wiz2.ins.monthlyHint', { amount: fmt(computed) }) : undefined}
           onChange={setMonthly} />
+      ) : null}
+      {fixedPremium ? (
+        <DateField label={t('wiz2.ins.since')} info={t('wiz2.ins.sinceInfo')} value={since ? `${since}-01` : ''} optional
+          onChange={(d) => setSince(d.slice(0, 7))} />
       ) : null}
     </View>
   );
@@ -75,6 +80,7 @@ export default function Onboarding() {
   const [studyUntil, setStudyUntil] = useState(existing?.student.until ?? '');
   const [ins, setIns] = useState<InsuranceType>(existing?.healthInsurance ?? 'gkv');
   const [insMonthly, setInsMonthly] = useState<Cents | undefined>(existing?.insuranceMonthlyCents);
+  const [insSince, setInsSince] = useState(existing?.insuranceSince ?? '');
   const [zusatz, setZusatz] = useState(existing?.zusatzbeitragPct ?? 2.9);
 
   // ---- Partner / aile
@@ -87,6 +93,7 @@ export default function Onboarding() {
   const [pChurch, setPChurch] = useState(ep?.churchMember ?? false);
   const [pIns, setPIns] = useState<InsuranceType>(ep?.healthInsurance ?? 'gkv');
   const [pInsMonthly, setPInsMonthly] = useState<Cents | undefined>(ep?.insuranceMonthlyCents);
+  const [pInsSince, setPInsSince] = useState(ep?.insuranceSince ?? '');
   const [pZusatz, setPZusatz] = useState(ep?.zusatzbeitragPct ?? 2.9);
   const [classCombo, setClassCombo] = useState<'44' | '35' | '53'>(
     existing?.taxClassMarried === 3 ? '35' : existing?.taxClassMarried === 5 ? '53' : '44');
@@ -104,6 +111,7 @@ export default function Onboarding() {
   const partner: Partner | undefined = hasPartner ? {
     birthYear: Number(pBirth) || Number(birthYear) || 2000, churchMember: pChurch, healthInsurance: pIns,
     zusatzbeitragPct: pZusatz, insuranceMonthlyCents: pIns === 'gkv' || pIns === 'family' ? undefined : pInsMonthly,
+    insuranceSince: pIns === 'gkv' || pIns === 'family' ? undefined : pInsSince || undefined,
     student: ep?.student ?? { enrolled: false, kind: 'none' },
     marriageDate: married && isIsoDate(marriageDate) ? marriageDate : undefined,
     separationDate: married && isIsoDate(separation) ? separation : undefined,
@@ -118,12 +126,14 @@ export default function Onboarding() {
     birthYear: Number(birthYear) || 2000, churchMember: church, partner, children,
     healthInsurance: ins, zusatzbeitragPct: zusatz,
     insuranceMonthlyCents: ins === 'gkv' || ins === 'family' ? undefined : insMonthly,
+    insuranceSince: ins === 'gkv' || ins === 'family' ? undefined : insSince || undefined,
+    accountHolder: existing?.accountHolder,
     student: { enrolled, kind: enrolled ? studyKind : 'none', until: enrolled && isIsoDate(studyUntil) ? studyUntil : undefined },
     taxClassSingle: alone && children.length > 0 ? 2 : undefined,
     taxClassMarried: classCombo === '35' ? 3 : classCombo === '53' ? 5 : 4,
     homeofficeDays: existing?.homeofficeDays ?? 0, commuteKm: existing?.commuteKm ?? 0, commuteDays: existing?.commuteDays ?? 0,
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [taxYear, state, birthYear, church, JSON.stringify(partner), children, ins, zusatz, insMonthly, enrolled, studyKind, studyUntil, alone, classCombo, existing]);
+  }), [taxYear, state, birthYear, church, JSON.stringify(partner), children, ins, zusatz, insMonthly, insSince, enrolled, studyKind, studyUntil, alone, classCombo, existing]);
 
   const { params } = getParams(taxYear);
   const myComputed = ownInsuranceMonthlyCents({ ...personOf(draftProfile), insuranceMonthlyCents: undefined }, taxYear, params);
@@ -194,7 +204,7 @@ export default function Onboarding() {
             </Card>
           ) : null}
           <InsuranceBlock label={t('wiz2.ins.title')} type={ins} setType={setIns} monthly={insMonthly} setMonthly={setInsMonthly}
-            zusatz={zusatz} setZusatz={setZusatz} computed={myComputed} />
+            zusatz={zusatz} setZusatz={setZusatz} computed={myComputed} since={insSince} setSince={setInsSince} />
         </View>
       ) : null}
 
@@ -223,7 +233,7 @@ export default function Onboarding() {
                 keyboardType="number-pad" placeholder="1998" />
               <ToggleRow label={t('wiz2.fam.pChurch')} value={pChurch} onChange={setPChurch} />
               <InsuranceBlock label={t('wiz2.fam.pIns')} type={pIns} setType={setPIns} monthly={pInsMonthly} setMonthly={setPInsMonthly}
-                zusatz={pZusatz} setZusatz={setPZusatz} computed={pComputed} />
+                zusatz={pZusatz} setZusatz={setPZusatz} computed={pComputed} since={pInsSince} setSince={setPInsSince} />
               {married ? (
                 <View style={{ gap: space.sm }}>
                   <FieldLabel label={t('wiz2.fam.classTitle')} info={t('wiz2.fam.classInfo')} />
