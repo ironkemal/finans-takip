@@ -19,6 +19,8 @@ export default function Settings() {
         <Txt variant="h2">{t('set.profile')}</Txt>
         <Txt variant="muted">{t('set.profileBody')}</Txt>
       </Card>
+      <Button variant="ghost" title={t('set.save')} onPress={() => router.push({ pathname: '/account', params: { mode: 'save' } })} />
+      <Button variant="ghost" title={t('set.load')} onPress={() => router.push('/account')} />
       <Card>
         <Txt variant="muted">{t('set.privacy')}</Txt>
         <Txt variant="muted">{t('set.about')}</Txt>

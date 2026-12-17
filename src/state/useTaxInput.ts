@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
+import type { AccountData } from '../backup/backup';
 import { getRepos } from '../db/client';
 import type { Repos } from '../db/repos';
 import { advise, type Advice } from '../domain/advice';
@@ -40,6 +41,8 @@ export interface TaxState {
   upsertScenario(s: ScenarioItem): void;
   deleteScenario(id: string): void;
   resetAll(): void;
+  /** Tüm kayıtları hesap dosyasındakilerle değiştirir. */
+  replaceAll(d: AccountData): void;
 }
 
 type Data = Pick<TaxState, 'profile' | 'incomes' | 'recurring' | 'transactions' | 'actuals' | 'scenario'>;
@@ -109,6 +112,7 @@ export function createTaxStore(repos: () => Repos) {
       clearActual: (id, m) => { repos().clearActual(id, m); refresh(); },
       upsertScenario: (s) => { repos().upsertScenario(s); refresh(); },
       deleteScenario: (id) => { repos().deleteScenario(id); refresh(); },
+      replaceAll: (d) => { repos().replaceAll(d); refresh(); },
       resetAll: () => { repos().deleteAll(); refresh(); },
     };
   });

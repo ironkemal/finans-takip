@@ -1,3 +1,4 @@
+import type { AccountData } from '../backup/backup';
 import type { Db } from './schema';
 import type { IncomeSource, MonthActual, Profile, RecurringExpense, ScenarioItem, Transaction } from '../domain/types';
 
@@ -8,6 +9,8 @@ export function createRepos(db: Db) {
   const upsert = (table: string, id: string, value: unknown) =>
     db.runSync(`INSERT INTO ${table} (id, json) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json`,
       id, JSON.stringify(value));
+
+  const TABLES = ['profile', 'income_source', 'recurring_expense', 'tx', 'month_actual', 'scenario_item'];
 
   return {
     getProfile(): Profile | null {
@@ -94,9 +97,24 @@ export function createRepos(db: Db) {
     upsertScenario: (s: ScenarioItem): void => { upsert('scenario_item', s.id, s); },
     deleteScenario: (id: string): void => { db.runSync('DELETE FROM scenario_item WHERE id = ?', id); },
 
+    /** Tek işlemde: hata olursa eski veriler olduğu gibi kalır. */
+    replaceAll(d: AccountData): void {
+      db.withTransactionSync(() => {
+        for (const t of TABLES) db.runSync(`DELETE FROM ${t}`);
+        db.runSync('INSERT INTO profile (id, json) VALUES (1, ?)', JSON.stringify(d.profile));
+        for (const i of d.incomes) upsert('income_source', i.id, i);
+        for (const e of d.recurring) upsert('recurring_expense', e.id, e);
+        for (const s of d.scenario) upsert('scenario_item', s.id, s);
+        for (const a of d.actuals) db.runSync('INSERT INTO month_actual (key, json) VALUES (?, ?)', `${a.month}:${a.incomeId}`, JSON.stringify(a));
+        // Liste en yeni önce gelir; aynı günün sırası korunsun diye tersten yazılır.
+        for (const t of [...d.transactions].reverse()) {
+          db.runSync('INSERT INTO tx (id, date, import_hash, json) VALUES (?, ?, ?, ?)', t.id, t.date, t.importHash ?? null, JSON.stringify(t));
+        }
+      });
+    },
     deleteAll(): void {
       db.withTransactionSync(() => {
-        for (const t of ['profile', 'income_source', 'recurring_expense', 'tx', 'month_actual', 'scenario_item']) db.runSync(`DELETE FROM ${t}`);
+        for (const t of TABLES) db.runSync(`DELETE FROM ${t}`);
       });
     },
   };

@@ -43,4 +43,5 @@ yarn-error.*
 # banka dökümleri (kişisel veri) asla commit edilmez
 *.[cC][sS][vV]
 !__tests__/fixtures/*.csv
+*.ftb
 /private/

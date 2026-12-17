@@ -328,6 +328,7 @@ export default function Onboarding() {
           title={step === 'welcome' ? t('wiz.welcome.start') : i === steps.length - 1 ? t('wiz.s6.finish') : t('common.next')}
           onPress={next} disabled={!canNext}
         />
+        {step === 'welcome' ? <Button variant="ghost" title={t('wiz.welcome.existing')} onPress={() => router.push('/account')} /> : null}
         {i > 0 ? <Button variant="ghost" title={t('common.back')} onPress={() => setI(i - 1)} /> : null}
       </View>
     </Screen>
