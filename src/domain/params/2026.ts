@@ -22,6 +22,7 @@ export const P2026: TaxParams = {
   entlastungAlleinerziehende: 4260,
   werbungskostenPauschale: 1230,
   sonderausgabenPauschale: 36,
+  vorsorgeAvCapYearly: 1900, // §39b Abs. 2 S. 5 Nr. 3 e EStG
   homeofficePerDay: 6,
   homeofficeMax: 1260,
   commutePerKm: 0.38,

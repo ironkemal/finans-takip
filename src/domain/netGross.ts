@@ -2,7 +2,7 @@ import { withholdingYearly } from './lohnsteuer';
 import type { Cents } from './money';
 import type { TaxParams } from './params';
 import { ownInsuranceMonthlyCents, personOf, taxClassAt, type Person } from './person';
-import { employeeSocialMonthly } from './social';
+import { employeeSocialMonthly, midijobEmployeeBase } from './social';
 import type { IncomeEntry, IncomeKind, IncomeSource, KnownDeductions, Owner, Profile, TaxClass } from './types';
 
 /** Aylık euro cinsinden brüt → net ayrıştırması (çalışan perspektifi). */
@@ -40,6 +40,24 @@ export function ctxFor(profile: Profile, p: TaxParams, ym: string, inc?: Partial
   };
 }
 
+const floorCent = (x: number) => Math.floor(x * 100 + 1e-6) / 100;
+
+/**
+ * Yıllık Vorsorgepauschale (§39b Abs. 2 S. 5 Nr. 3 EStG): paylar tam brütten (Arbeitslohn) hesaplanır; Midijob'un
+ * indirgenmiş tabanından değil. Öğrenci sigortası işverene bildirilmez, bu yüzden yalnız RV payı düşer (gerçek
+ * Werkstudent bordrosuyla doğrulandı); ödenen prim beyannamede sayılır. AV, KV+PV ile birlikte en çok 1.900 €.
+ */
+function vorsorgepauschale(g: number, s: { kv: number; pv: number; rv: number; av: number }, c: IncomeCtx): number {
+  const { bbgRvMonthly, bbgKvMonthly } = c.p.social;
+  const base = midijobEmployeeBase(g, c.p);
+  const up = (bbg: number) => (base > 0 ? Math.min(g, bbg) / Math.min(base, bbg) : 1);
+  const rv = s.rv > 0 ? Math.min(g, bbgRvMonthly) * (c.p.social.rv / 2) : 0;
+  const own = s.kv + s.pv > 0 || c.person.insurance === 'student' ? 0 : ownInsuranceMonthlyCents(c.person, c.year, c.p) / 100;
+  const kvPv = ((s.kv * 0.96 + s.pv) * up(bbgKvMonthly) + own) * 12;
+  const av = Math.min(s.av * up(bbgRvMonthly) * 12, Math.max(0, c.p.vorsorgeAvCapYearly - kvPv));
+  return rv * 12 + kvPv + (c.taxClass === 6 ? 0 : av);
+}
+
 /** Bir aylık brüt için sosyal sigorta + kesilen vergi tahmini; bilinen kesintiler tahminin yerini alır. */
 export function estimateNetMonthly(grossMonthly: number, kind: IncomeKind, c: IncomeCtx): NetEstimate {
   const empty = { kv: 0, pv: 0, rv: 0, av: 0, social: 0, tax: 0 };
@@ -68,10 +86,8 @@ export function estimateNetMonthly(grossMonthly: number, kind: IncomeKind, c: In
   if (kind === 'minijob') tax = 0; // pauschal: işveren öder
   else if (k?.taxMonthlyCents !== undefined) tax = k.taxMonthlyCents / 100;
   else {
-    // Vorsorgepauschale: maaştan kesilen KV/PV yoksa kişinin kendi ödediği (öğrenci/PKV) primi.
-    const own = kv + pv > 0 ? 0 : ownInsuranceMonthlyCents(c.person, c.year, c.p) / 100;
-    const vorsorge = (rv + kv * 0.96 + pv + own) * 12;
-    tax = withholdingYearly(g * 12, vorsorge, c.taxClass, c.person, c.p).total / 12;
+    const w = withholdingYearly(g * 12, vorsorgepauschale(g, { kv, pv, rv, av }, c), c.taxClass, c.person, c.p);
+    tax = floorCent(w.lst / 12) + floorCent(w.soli / 12) + floorCent(w.kist / 12); // bordro kuruşu aşağı yuvarlar
   }
   return {
     gross: g, kv: r2(kv), pv: r2(pv), rv: r2(rv), av: r2(av), social: r2(social), tax: r2(tax),

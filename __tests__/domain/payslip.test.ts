@@ -1,0 +1,13 @@
+import { ctxFor, estimateNetMonthly, grossForNet } from '../../src/domain/netGross';
+import { P2026 } from '../../src/domain/params/2026';
+import { baseProfile } from '../helpers/profile';
+
+const student = { ...baseProfile, birthYear: 2003, healthInsurance: 'student' as const, student: { enrolled: true, kind: 'erststudium' as const } };
+const c = ctxFor(student, P2026, '2026-09', { kind: 'werkstudent' });
+
+// Elle: RV = 2000/1397 × (1400−603) × 9,3 % = 106,11; zvE = 16.800 − 1.266 − 16.800 × 9,3 % → 13.971; ESt 251 → 20,91/ay
+test('Werkstudent bordrosu: RV indirgenmiş tabandan, Vorsorgepauschale tam brütten', () => {
+  expect(estimateNetMonthly(1400, 'werkstudent', c)).toMatchObject({ rv: 106.11, tax: 20.91, net: 1272.98, kv: 0, av: 0 });
+  expect(grossForNet(1272.98, 'werkstudent', c)).toBeCloseTo(1400, 1);
+});
+test('Grundfreibetrag altında Lohnsteuer yok', () => expect(estimateNetMonthly(1000, 'werkstudent', c).tax).toBe(0));

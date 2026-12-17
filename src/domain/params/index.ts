@@ -26,7 +26,7 @@ export interface TaxParams {
   /** Alleinerziehende Entlastungsbetrag (Steuerklasse II). */
   entlastungAlleinerziehende: number;
   werbungskostenPauschale: number;
-  sonderausgabenPauschale: number;
+  sonderausgabenPauschale: number; vorsorgeAvCapYearly: number;
   homeofficePerDay: number;
   homeofficeMax: number;
   commutePerKm: number;

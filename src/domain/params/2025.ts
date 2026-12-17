@@ -19,6 +19,7 @@ export const P2025: TaxParams = {
   entlastungAlleinerziehende: 4260,
   werbungskostenPauschale: 1230,
   sonderausgabenPauschale: 36,
+  vorsorgeAvCapYearly: 0, // AV payı Lohnsteuer'de 2026'dan itibaren
   homeofficePerDay: 6,
   homeofficeMax: 1260,
   commutePerKm: 0.38,
