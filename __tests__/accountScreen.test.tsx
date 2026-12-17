@@ -7,12 +7,20 @@ import { memoryDb } from './helpers/memoryDb';
 import { baseProfile } from './helpers/profile';
 
 const mockRepos = createRepos(memoryDb());
-const mockFile = { text: '' };
+const mockFile = { text: '', embedded: null as string | null };
 const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn() };
 jest.mock('../src/db/client', () => ({ getRepos: () => mockRepos }));
 jest.mock('expo-router', () => ({ get router() { return mockRouter; }, useLocalSearchParams: () => ({}) }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: async () => ({ canceled: false, assets: [{ uri: 'x', name: 'hesap.ftb' }] }) }));
-jest.mock('expo-file-system', () => ({ Directory: {}, File: class { text = async () => mockFile.text; } }));
+jest.mock('expo-file-system', () => ({ Directory: {}, File: class {
+  uri: string;
+  constructor(uri: string) { this.uri = uri; }
+  text = async () => {
+    if (!this.uri.startsWith('asset://')) return mockFile.text;
+    if (mockFile.embedded === null) throw new Error('yok');
+    return mockFile.embedded;
+  };
+} }));
 jest.mock('react-native-safe-area-context', () => {
   const { View } = require('react-native');
   return { SafeAreaView: View };
@@ -40,4 +48,18 @@ test('karşılama ekranından giriş; yanlış PIN uyarır, doğrusu hesabı aç
   await fireEvent.press(screen.getByText('Giriş yap'));
   await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
   expect(taxStore.getState().profile?.birthYear).toBe(2001);
+});
+
+test('gömülü hesap varsa dosya sorulmaz, yalnız PIN istenir', async () => {
+  mockRouter.replace.mockClear();
+  mockFile.embedded = await encryptAccount({ profile: { ...baseProfile, birthYear: 1999 }, incomes: [], recurring: [], transactions: [], actuals: [], scenario: [] },
+    '8765', (n) => new Uint8Array(randomBytes(n)));
+  taxStore.setState({ profile: null });
+  await render(<Account />);
+  await waitFor(() => screen.getByLabelText('PIN'));
+  expect(screen.queryByText('Hesap dosyasını seç')).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText('PIN'), '8765');
+  await fireEvent.press(screen.getByText('Giriş yap'));
+  await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
+  expect(taxStore.getState().profile?.birthYear).toBe(1999);
 });
