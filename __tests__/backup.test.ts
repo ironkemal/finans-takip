@@ -1,10 +1,12 @@
-import { BackupError, packAccount, unpackAccount, type AccountData } from '../src/backup/backup';
+import { randomBytes } from 'crypto';
+import { decryptAccount, encryptAccount, type AccountData } from '../src/backup/backup';
 import { createRepos } from '../src/db/repos';
 import { createTaxStore } from '../src/state/useTaxInput';
 import { memoryDb } from './helpers/memoryDb';
 import { baseProfile } from './helpers/profile';
 
 jest.mock('../src/db/client', () => ({ getRepos: () => { throw new Error('kullanılmaz'); } }));
+const random = (n: number) => new Uint8Array(randomBytes(n));
 const tx = (id: string, date: string) => ({ id, date, amountCents: 500, label: 'Çay ğüşı', category: 'groceries' as const, source: 'manual' as const,
   assignment: 'private' as const, businessSharePct: 0, isKlarnaSettlement: false });
 const data: AccountData = {
@@ -13,10 +15,13 @@ const data: AccountData = {
   recurring: [], scenario: [], transactions: [tx('b', '2026-02-01'), tx('a', '2026-01-01')], actuals: [{ incomeId: 'i', month: '2026-01', netCents: 9000 }],
 };
 
-test('paketle → aynısı açılır; yabancı, bozuk ve eksik dosya reddedilir', () => {
-  expect(unpackAccount(packAccount(data))).toEqual(data);
-  for (const bad of ['merhaba', 'null', '{"a":1}', '{"app":"finans-takip","v":1,"data":"00"}', '{"app":"finans-takip","v":2,"account":{"profile":{}}}'])
-    expect(() => unpackAccount(bad)).toThrow(BackupError);
+test('şifrele → doğru PIN ile aynısı; yanlış PIN ve yabancı dosya reddedilir; düz metin sızmaz', async () => {
+  const text = await encryptAccount(data, '1234', random);
+  expect(text).not.toMatch(/Mustermann|1234"/);
+  expect(await decryptAccount(text, '1234')).toEqual(data);
+  await expect(decryptAccount(text, '1235')).rejects.toMatchObject({ reason: 'pin' });
+  await expect(decryptAccount('{"a":1}', '1234')).rejects.toMatchObject({ reason: 'format' });
+  await expect(decryptAccount('merhaba', '1234')).rejects.toMatchObject({ reason: 'format' });
 });
 
 test('hesabı yükleme eski kayıtların yerine geçer; hatalı veri eskisini bozmaz', () => {
