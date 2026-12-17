@@ -11,3 +11,11 @@ test('Werkstudent bordrosu: RV indirgenmiş tabandan, Vorsorgepauschale tam brü
   expect(grossForNet(1272.98, 'werkstudent', c)).toBeCloseTo(1400, 1);
 });
 test('Grundfreibetrag altında Lohnsteuer yok', () => expect(estimateNetMonthly(1000, 'werkstudent', c).tax).toBe(0));
+
+// Elle: RV 9,3 % = 279; KV (14,6+2,9)/2 % = 262,50; PV (1,8+0,6) % = 72; AV 1,3 % = 39 → 652,50.
+// zvE = 36.000 − 1.266 − 36.000 × (9,3 + 8,45 + 2,4) % = 27.480; ESt 3.517 → 293,08/ay
+test('Tam zamanlı bordro (I, çocuksuz 23+): indirimli KV oranıyla Lohnsteuer', () => {
+  const e = estimateNetMonthly(3000, 'employment', ctxFor(baseProfile, P2026, '2026-09', { kind: 'employment' }));
+  expect(e).toMatchObject({ rv: 279, kv: 262.5, pv: 72, av: 39 });
+  expect(e.tax).toBe(293.08);
+});

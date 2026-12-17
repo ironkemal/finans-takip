@@ -53,7 +53,10 @@ function vorsorgepauschale(g: number, s: { kv: number; pv: number; rv: number; a
   const up = (bbg: number) => (base > 0 ? Math.min(g, bbg) / Math.min(base, bbg) : 1);
   const rv = s.rv > 0 ? Math.min(g, bbgRvMonthly) * (c.p.social.rv / 2) : 0;
   const own = s.kv + s.pv > 0 || c.person.insurance === 'student' ? 0 : ownInsuranceMonthlyCents(c.person, c.year, c.p) / 100;
-  const kvPv = ((s.kv * 0.96 + s.pv) * up(bbgKvMonthly) + own) * 12;
+  // Kesinti hesabında genel (%14,6) değil indirimli KV oranı (%14,0, §243 SGB V) geçerli; Zusatzbeitrag aynen.
+  const zus = (c.person.insurance === 'gkv' ? c.person.zusatzPct : c.p.social.avgZusatzPct) / 100;
+  const reduced = (c.p.social.kvReduced + zus) / (c.p.social.kvGeneral + zus);
+  const kvPv = ((s.kv * reduced + s.pv) * up(bbgKvMonthly) + own) * 12;
   const av = Math.min(s.av * up(bbgRvMonthly) * 12, Math.max(0, c.p.vorsorgeAvCapYearly - kvPv));
   return rv * 12 + kvPv + (c.taxClass === 6 ? 0 : av);
 }

@@ -11,7 +11,7 @@ export interface TaxParams {
   soli: { rate: number; freigrenzeSingle: number; milderung: number };
   churchRate: { BY: number; BW: number; default: number };
   social: {
-    kvGeneral: number; pv: number; pvChildlessExtra: number; rv: number; av: number;
+    kvGeneral: number; kvReduced: number; pv: number; pvChildlessExtra: number; rv: number; av: number;
     bbgKvMonthly: number; bbgRvMonthly: number; minijobLimitMonthly: number;
     /** Übergangsbereich (Midijob) üst sınırı; alt sınır = minijobLimitMonthly. */
     midijobUpperMonthly: number;

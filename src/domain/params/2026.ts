@@ -14,7 +14,7 @@ export const P2026: TaxParams = {
   soli: { rate: 0.055, freigrenzeSingle: 20350, milderung: 0.119 },
   churchRate: { BY: 0.08, BW: 0.08, default: 0.09 },
   social: {
-    kvGeneral: 0.146, pv: 0.036, pvChildlessExtra: 0.006, rv: 0.186, av: 0.026,
+    kvGeneral: 0.146, kvReduced: 0.14, pv: 0.036, pvChildlessExtra: 0.006, rv: 0.186, av: 0.026,
     bbgKvMonthly: 5812.5, bbgRvMonthly: 8450, minijobLimitMonthly: 603,
     midijobUpperMonthly: 2000, minijobRvEmployee: 0.036, avgZusatzPct: 2.9, familyInsuranceLimitMonthly: 565,
   },

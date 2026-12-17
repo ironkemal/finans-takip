@@ -206,6 +206,7 @@ tespit kuralının yerine geçer.
 - Üç gerçek bordro ile karşılaştırıldı: RV payı (Midijob tabanı, %9,3) kuruşuna aynı. Lohnsteuer farklıydı.
 - **Vorsorgepauschale** payları indirgenmiş Midijob tabanından değil **Arbeitslohn**'dan (tam brüt) hesaplanır; AV payı KV+PV ile
   birlikte en çok 1.900 €. Kaynak: [§39b Abs. 2 S. 5 Nr. 3 EStG](https://www.gesetze-im-internet.de/estg/__39b.html).
+- KV payı indirimli oranla (%14,0 + Zusatzbeitrag) alınır; tam zamanlı bir bordroyla kuruşuna doğrulandı.
 - Öğrenci sigortası primi aylık kesintide hesaba katılmaz (Beitragsgruppe 0100); beyannamede Sonderausgabe olarak düşer.
 - Sonuç: düşük ücretli Werkstudent'te Grundfreibetrag'ın biraz üstünde küçük bir Lohnsteuer çıkabilir; yıllık gelir düşükse
   beyannameyle geri alınır.
