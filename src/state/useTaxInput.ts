@@ -10,7 +10,7 @@ import { migrateProfile } from '../domain/migrate';
 import { resolveIncomeFull } from '../domain/changes';
 import { getParams } from '../domain/params';
 import { computeTax, type TaxResult } from '../domain/taxEngine';
-import type { IncomeSource, MonthActual, Profile, RecurringExpense, ScenarioItem, TaxInput, Transaction } from '../domain/types';
+import { DEFAULT_PREFS, type IncomeSource, type MonthActual, type Prefs, type Profile, type RecurringExpense, type ScenarioItem, type TaxInput, type Transaction } from '../domain/types';
 
 export interface TaxState {
   loaded: boolean;
@@ -25,6 +25,8 @@ export interface TaxState {
   /** Partner ayrı beyan veriyorsa (o yıl evli değilse) partnerin kendi sonucu. */
   partnerResult: TaxResult | null;
   advice: Advice[];
+  prefs: Prefs;
+  setPrefs(p: Partial<Prefs>): void;
   load(): void;
   saveProfile(p: Profile): void;
   upsertIncome(i: IncomeSource): void;
@@ -45,7 +47,7 @@ export interface TaxState {
   replaceAll(d: AccountData): void;
 }
 
-type Data = Pick<TaxState, 'profile' | 'incomes' | 'recurring' | 'transactions' | 'actuals' | 'scenario'>;
+type Data = Pick<TaxState, 'profile' | 'incomes' | 'recurring' | 'transactions' | 'actuals' | 'scenario' | 'prefs'>;
 
 const todayYm = () => new Date().toISOString().slice(0, 7);
 
@@ -76,19 +78,21 @@ function readAll(r: Repos): Data {
     transactions: r.listAllTransactions(),
     actuals: r.listActuals(),
     scenario: r.listScenario(),
+    prefs: { ...DEFAULT_PREFS, ...r.getPrefs() },
   };
 }
 
 export function createTaxStore(repos: () => Repos) {
-  return createStore<TaxState>((set) => {
+  return createStore<TaxState>((set, get) => {
     const refresh = () => {
       const d = readAll(repos());
       set({ ...d, ...derive(d), loaded: true });
     };
     return {
       loaded: false, profile: null, incomes: [], recurring: [], transactions: [], actuals: [], scenario: [],
-      result: null, partnerResult: null, advice: [],
+      result: null, partnerResult: null, advice: [], prefs: DEFAULT_PREFS,
       load: refresh,
+      setPrefs: (p) => { const next = { ...get().prefs, ...p }; repos().savePrefs(next); set({ prefs: next }); },
       saveProfile: (p) => {
         const r = repos();
         r.saveProfile(p);

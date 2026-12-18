@@ -2,7 +2,7 @@ import { gcm } from '@noble/ciphers/aes';
 import { pbkdf2Async } from '@noble/hashes/pbkdf2';
 import { sha256 } from '@noble/hashes/sha2';
 import { bytesToHex, hexToBytes, utf8ToBytes } from '@noble/hashes/utils';
-import type { IncomeSource, MonthActual, Profile, RecurringExpense, ScenarioItem, Transaction } from '../domain/types';
+import type { IncomeSource, MonthActual, Prefs, Profile, RecurringExpense, ScenarioItem, Transaction } from '../domain/types';
 
 /** Uygulamadaki her şey: hesabı başka telefona taşımak ya da yeniden kurulumda geri yüklemek için. */
 export interface AccountData {
@@ -12,6 +12,8 @@ export interface AccountData {
   transactions: Transaction[];
   actuals: MonthActual[];
   scenario: ScenarioItem[];
+  /** Uygulama ayarları (eski dosyalarda yok). */
+  prefs?: Prefs;
 }
 
 interface Envelope { app: 'finans-takip'; v: 1; iter: number; salt: string; nonce: string; data: string }

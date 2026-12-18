@@ -1,6 +1,6 @@
 import type { AccountData } from '../backup/backup';
 import type { Db } from './schema';
-import type { IncomeSource, MonthActual, Profile, RecurringExpense, ScenarioItem, Transaction } from '../domain/types';
+import type { IncomeSource, MonthActual, Prefs, Profile, RecurringExpense, ScenarioItem, Transaction } from '../domain/types';
 
 type Row = { json: string };
 
@@ -10,7 +10,7 @@ export function createRepos(db: Db) {
     db.runSync(`INSERT INTO ${table} (id, json) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json`,
       id, JSON.stringify(value));
 
-  const TABLES = ['profile', 'income_source', 'recurring_expense', 'tx', 'month_actual', 'scenario_item'];
+  const TABLES = ['profile', 'income_source', 'recurring_expense', 'tx', 'month_actual', 'scenario_item', 'prefs'];
 
   return {
     getProfile(): Profile | null {
@@ -20,6 +20,14 @@ export function createRepos(db: Db) {
     saveProfile(p: Profile): void {
       db.runSync('INSERT INTO profile (id, json) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json',
         JSON.stringify(p));
+    },
+
+    getPrefs(): Partial<Prefs> {
+      const r = db.getFirstSync<Row>('SELECT json FROM prefs WHERE id = 1');
+      return r ? (JSON.parse(r.json) as Partial<Prefs>) : {};
+    },
+    savePrefs(p: Prefs): void {
+      db.runSync('INSERT INTO prefs (id, json) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json', JSON.stringify(p));
     },
 
     listIncomes: (): IncomeSource[] => parse(db.getAllSync<Row>('SELECT json FROM income_source ORDER BY rowid')),
@@ -102,6 +110,7 @@ export function createRepos(db: Db) {
       db.withTransactionSync(() => {
         for (const t of TABLES) db.runSync(`DELETE FROM ${t}`);
         db.runSync('INSERT INTO profile (id, json) VALUES (1, ?)', JSON.stringify(d.profile));
+        if (d.prefs) db.runSync('INSERT INTO prefs (id, json) VALUES (1, ?)', JSON.stringify(d.prefs));
         for (const i of d.incomes) upsert('income_source', i.id, i);
         for (const e of d.recurring) upsert('recurring_expense', e.id, e);
         for (const s of d.scenario) upsert('scenario_item', s.id, s);

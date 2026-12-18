@@ -17,6 +17,8 @@ const MIGRATIONS: string[] = [
   // v2: aylık gerçek gelir (maaş saatle değişince) ve Was-wäre-wenn senaryo kalemleri
   `CREATE TABLE month_actual (key TEXT PRIMARY KEY, json TEXT NOT NULL);
    CREATE TABLE scenario_item (id TEXT PRIMARY KEY, json TEXT NOT NULL);`,
+  // v3: uygulama ayarları (tema, tutar gizleme, hedefler)
+  `CREATE TABLE prefs (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL);`,
 ];
 
 export function migrate(db: Db): void {

@@ -43,11 +43,30 @@ beforeAll(() => {
   s.upsertScenario({ id: 'sc', label: 'Araba', type: 'expense', monthlyCents: 25000, start: '2027-01', active: true });
 });
 
-test('Bu Ay: birikim ve satırlar', async () => {
+test('Bu Ay: birikim ve satırlar (sabit giderler başlığa dokununca açılır)', async () => {
+  const { fireEvent } = require('@testing-library/react-native');
   await render(<Home />);
   expect(screen.getByText('Werkstudent')).toBeTruthy();
+  expect(screen.queryByText('Kira')).toBeNull();
+  await fireEvent.press(screen.getByText('Sabit giderler'));
   expect(screen.getByText('Öğrenci sağlık sigortası')).toBeTruthy();
   expect(screen.getByText('Kira')).toBeTruthy();
+});
+
+test('Ayarlar: tutarları gizle → tutarlar •••• görünür', async () => {
+  const { fireEvent } = require('@testing-library/react-native');
+  await render(<Home />);
+  await fireEvent.press(screen.getByLabelText('Tutarları gizle'));
+  expect(taxStore.getState().prefs.hideAmounts).toBe(true);
+  expect(screen.getAllByText(/••••/).length).toBeGreaterThan(0);
+  taxStore.getState().setPrefs({ hideAmounts: false });
+});
+
+test('Ayarlar: hedef ve limit ana ekranda ilerleme gösterir', async () => {
+  taxStore.getState().setPrefs({ savingsGoalCents: 10, spendingLimitCents: 100000 });
+  await render(<Home />);
+  expect(screen.getAllByText(/Hedef|Limit/).length).toBeGreaterThan(0);
+  taxStore.getState().setPrefs({ savingsGoalCents: undefined, spendingLimitCents: undefined });
 });
 test('Aylar', async () => { await render(<Months />); expect(screen.getAllByText(/toplamı/).length).toBeGreaterThan(0); });
 test('Planla', async () => { await render(<Plan />); expect(screen.getByText('Araba')).toBeTruthy(); });
@@ -67,8 +86,8 @@ test('Gider formu ve Ayarlar', async () => {
 test('Kalemler > Sabit: önerilen şablonlar listelenir', async () => {
   const { fireEvent } = require('@testing-library/react-native');
   await render(<Items />);
-  await fireEvent.press(screen.getByText('Sabit giderler'));
-  expect(screen.getByText('Önerilen sabit giderler')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Sabit'));
+  await fireEvent.press(screen.getByText('Önerilen sabit giderler'));
   expect(screen.getByText('Rundfunkbeitrag (GEZ)')).toBeTruthy();
 });
 
@@ -76,6 +95,7 @@ test('Planla: eşin maaşına zam dene → senaryo kaydı, sonra gerçek yap', a
   const { fireEvent } = require('@testing-library/react-native');
   const { Alert } = require('react-native');
   await render(<Plan />);
+  await fireEvent.press(screen.getByText('Yeni senaryo'));
   await fireEvent.press(screen.getAllByText('Partnerim')[0]);
   await fireEvent.press(screen.getByText('Eşin maaşı'));
   expect(screen.getByText(/Şu an:/)).toBeTruthy();

@@ -245,3 +245,18 @@ export interface ScenarioItem {
   end?: string; // YYYY-MM (dahil)
   active: boolean;
 }
+
+/** Uygulama ayarları: görünüm ve kişisel hedefler (vergi hesabını etkilemez). */
+export interface Prefs {
+  theme: 'system' | 'light' | 'dark';
+  /** Tutarları •••• olarak gizle (başkasının yanında açarken). */
+  hideAmounts: boolean;
+  /** Aylık birikim hedefi. */
+  savingsGoalCents?: number;
+  /** Aylık değişken harcama sınırı. */
+  spendingLimitCents?: number;
+  showTaxOnHome: boolean;
+  showTips: boolean;
+}
+
+export const DEFAULT_PREFS: Prefs = { theme: 'system', hideAmounts: false, showTaxOnHome: true, showTips: true };

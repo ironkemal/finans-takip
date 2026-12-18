@@ -71,8 +71,8 @@ export default function Account() {
     setBusy(true);
     setMessage(null);
     try {
-      const { profile, incomes, recurring, transactions, actuals, scenario } = s;
-      const text = await encryptAccount({ profile, incomes, recurring, transactions, actuals, scenario }, pin, getRandomBytes);
+      const { profile, incomes, recurring, transactions, actuals, scenario, prefs } = s;
+      const text = await encryptAccount({ profile, incomes, recurring, transactions, actuals, scenario, prefs }, pin, getRandomBytes);
       const dir = await Directory.pickDirectoryAsync();
       dir.createFile(`finans-hesap-${todayIso()}.ftb`, 'application/octet-stream').write(text);
       setMessage(t('acc.saved'));

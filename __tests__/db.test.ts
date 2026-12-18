@@ -16,7 +16,19 @@ const tx = (id: string, date: string, hash?: string): Transaction => ({
 test('migrasyon user_version ayarlar ve tekrar çalışınca bozulmaz', () => {
   const db = memoryDb();
   migrate(db);
-  expect(db.getFirstSync<{ user_version: number }>('PRAGMA user_version')!.user_version).toBe(2);
+  expect(db.getFirstSync<{ user_version: number }>('PRAGMA user_version')!.user_version).toBe(3);
+});
+
+test('ayarlar kaydet/oku; hesap değiştirince dosyadakiler gelir', () => {
+  const r = createRepos(memoryDb());
+  expect(r.getPrefs()).toEqual({});
+  const p = { theme: 'dark' as const, hideAmounts: true, showTaxOnHome: false, showTips: true, savingsGoalCents: 50000 };
+  r.savePrefs(p);
+  expect(r.getPrefs()).toEqual(p);
+  r.replaceAll({ profile, incomes: [], recurring: [], transactions: [], actuals: [], scenario: [] });
+  expect(r.getPrefs()).toEqual({});
+  r.replaceAll({ profile, incomes: [], recurring: [], transactions: [], actuals: [], scenario: [], prefs: p });
+  expect(r.getPrefs()!.savingsGoalCents).toBe(50000);
 });
 
 test('profil kaydet/oku', () => {

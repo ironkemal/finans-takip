@@ -1,45 +1,51 @@
 import { View } from 'react-native';
-import { fmt } from '../../src/domain/money';
 import { t } from '../../src/i18n';
 import type { TrKey } from '../../src/i18n/tr';
 import { useTaxData } from '../../src/state/useTaxInput';
-import { Banner, Card, InfoButton, MoneyText, Row, Screen, Txt } from '../../src/ui/kit';
+import { Banner, Card, Collapsible, Header, InfoButton, MoneyText, Row, Screen, Stat, Txt, useMoney } from '../../src/ui/kit';
 import { space, useTheme } from '../../src/ui/theme';
 
 const cents = (eur: number) => Math.round(eur * 100);
 
 function Line({ label, eur, info, strong, negative }: { label: string; eur: number; info?: string; strong?: boolean; negative?: boolean }) {
+  const { m } = useMoney();
   return (
     <Row
       left={<View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
         <Txt style={strong ? { fontWeight: '700' } : undefined}>{label}</Txt>
         {info ? <InfoButton title={label} text={info} /> : null}
       </View>}
-      right={<Txt style={{ fontWeight: strong ? '700' : '500' }}>{(negative && eur > 0 ? '− ' : '') + fmt(cents(eur))}</Txt>}
+      right={<Txt style={{ fontWeight: strong ? '700' : '500', fontVariant: ['tabular-nums'] }}>{(negative && eur > 0 ? '− ' : '') + m(cents(eur))}</Txt>}
     />
   );
 }
 
 export default function Tax() {
   const c = useTheme();
+  const { m } = useMoney();
   const { result: r, partnerResult: pr, advice } = useTaxData();
   if (!r) return <Screen><Txt>{t('tax.empty')}</Txt></Screen>;
   const refund = r.refund >= 0;
 
   return (
     <Screen>
-      <Txt variant="title">{t('tax.title')}</Txt>
-      <Txt variant="muted">{t('tax.year', { year: r.year })} · {t(`tax.scope.${r.scope}` as TrKey)}{r.splitting ? ' · Splitting' : ''}</Txt>
+      <Header title={t('tax.title')} subtitle={`${t('tax.year', { year: r.year })} · ${t(`tax.scope.${r.scope}` as TrKey)}${r.splitting ? ' · Splitting' : ''}`} />
       {!r.paramsExact ? <Banner text={t('tax.paramsWarn')} /> : null}
 
       <Card style={{ backgroundColor: c.accentSoft, alignItems: 'flex-start' }}>
         <Txt variant="label">{refund ? t('tax.refund') : t('tax.payment')}</Txt>
         <MoneyText cents={cents(Math.abs(r.refund))} size={38} color={refund ? c.good : c.bad} />
-        <Txt variant="muted">{t('tax.marginal', { rate: (r.marginalRate * 100).toFixed(0) })}</Txt>
+        <Txt variant="muted">{refund ? t('home.refundPositive') : t('home.refundNegative')}</Txt>
       </Card>
 
+      <View style={{ flexDirection: 'row', gap: space.sm }}>
+        <Stat label={t('tax.total')} value={m(cents(r.totalTax))} />
+        <Stat label={t('tax.withheldShort')} value={m(cents(r.withheld.lohnsteuer))} />
+        <Stat label={t('tax.marginalShort')} value={`%${(r.marginalRate * 100).toFixed(0)}`} />
+      </View>
+
+      <Collapsible title={t('tax.breakdown')}>
       <Card>
-        <Txt variant="h2">{t('tax.breakdown')}</Txt>
         <Line label={t('tax.einkEmployment')} eur={r.einkuenfte.employment} />
         <Line label={t('tax.wk')} eur={r.werbungskosten.used} info={t('tax.wkInfo')} />
         <Line label={t('tax.einkBusiness')} eur={r.einkuenfte.business} />
@@ -58,12 +64,13 @@ export default function Tax() {
         {r.gewerbe.gewSt > 0 ? <Line label={t('tax.gewSt')} eur={r.gewerbe.gewSt} /> : null}
         <Line label={t('tax.social')} eur={r.social.total} />
       </Card>
+      </Collapsible>
 
       {pr ? (
         <Card>
           <Txt variant="label">{t('tax.partnerSeparate')}</Txt>
           <MoneyText cents={cents(Math.abs(pr.refund))} size={26} color={pr.refund >= 0 ? c.good : c.bad} />
-          <Txt variant="muted">{pr.refund >= 0 ? t('tax.refund') : t('tax.payment')} · {t('tax.withheld')} {fmt(cents(pr.withheld.lohnsteuer))} · {t('tax.total')} {fmt(cents(pr.totalTax))}</Txt>
+          <Txt variant="muted">{pr.refund >= 0 ? t('tax.refund') : t('tax.payment')} · {t('tax.withheld')} {m(cents(pr.withheld.lohnsteuer))} · {t('tax.total')} {m(cents(pr.totalTax))}</Txt>
         </Card>
       ) : null}
 
@@ -75,8 +82,11 @@ export default function Tax() {
         </Card>
       ))}
 
-      {r.notes.length > 0 ? <Txt variant="label">{t('tax.notes')}</Txt> : null}
-      {r.notes.map((n) => <Banner key={n} tone="info" text={n} />)}
+      {r.notes.length > 0 ? (
+        <Collapsible title={`${t('tax.notes')} (${r.notes.length})`}>
+          {r.notes.map((n) => <Banner key={n} tone="info" text={n} />)}
+        </Collapsible>
+      ) : null}
       <Txt variant="muted">{t('tax.disclaimer')}</Txt>
     </Screen>
   );

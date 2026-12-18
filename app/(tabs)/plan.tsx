@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, Switch, View } from 'react-native';
 import { newId } from '../../src/db/id';
 import { budgetRange } from '../../src/domain/budget';
 import { effectiveIncome, expenseAmountAt } from '../../src/domain/changes';
 import { todayIso } from '../../src/domain/dates';
 import { incomeInMonth } from '../../src/domain/incomeMonth';
-import { fmt, fmtRound, type Cents } from '../../src/domain/money';
+import { fmt, type Cents } from '../../src/domain/money';
 import { addMonths } from '../../src/domain/months';
 import { getParams } from '../../src/domain/params';
 import { applyScenarioItem, scenarioOp } from '../../src/domain/scenario';
@@ -14,7 +14,7 @@ import { t } from '../../src/i18n';
 import type { TrKey } from '../../src/i18n/tr';
 import { useBudgetInput, useTaxInput } from '../../src/state/useTaxInput';
 import { MonthField, monthLabel, monthShort } from '../../src/ui/budgetUi';
-import { Banner, Button, Card, Chips, Field, FieldLabel, MoneyField, MoneyText, NumberField, Row, Screen, ToggleRow, Txt } from '../../src/ui/kit';
+import { Banner, Button, Card, Chips, Collapsible, Field, FieldLabel, Header, MoneyField, MoneyText, NumberField, Row, Screen, Stat, Txt, useMoney } from '../../src/ui/kit';
 import { space, useTheme } from '../../src/ui/theme';
 
 const HORIZON = 12;
@@ -23,6 +23,8 @@ type Op = NonNullable<ScenarioItem['op']>;
 
 export default function Plan() {
   const c = useTheme();
+  const { m, r } = useMoney();
+  const [formOpen, setFormOpen] = useState(false);
   const base = useBudgetInput(false);
   const withSc = useBudgetInput(true);
   const profile = useTaxInput((s) => s.profile);
@@ -112,7 +114,7 @@ export default function Plan() {
   const add = () => {
     if (!draft) return;
     upsert({ ...draft, id: newId() });
-    setAmount(undefined); setRate(undefined); setLabel('');
+    setAmount(undefined); setRate(undefined); setLabel(''); setFormOpen(false);
   };
 
   const makeReal = (s: ScenarioItem) => {
@@ -138,9 +140,9 @@ export default function Plan() {
     const o = scenarioOp(s);
     const range = s.end ? t('plan.desc.range', { from: monthLabel(s.start), to: monthLabel(s.end) }) : t('plan.desc.from', { from: monthLabel(s.start) });
     if (o === 'remove') return `${t('plan.desc.remove')} · ${range}`;
-    let amt = fmt(s.monthlyCents);
-    if (s.incomeChange?.entry) amt = `${fmt(s.incomeChange.entry.amountCents)} ${s.incomeChange.entry.basis === 'gross' ? t('amt.basis.gross').toLowerCase() : 'net'}`;
-    else if (s.incomeChange?.hourlyRateCents) amt = `${fmt(s.incomeChange.hourlyRateCents)}/saat × ${s.incomeChange.weeklyHours ?? '?'}`;
+    let amt = m(s.monthlyCents);
+    if (s.incomeChange?.entry) amt = `${m(s.incomeChange.entry.amountCents)} ${s.incomeChange.entry.basis === 'gross' ? t('amt.basis.gross').toLowerCase() : 'net'}`;
+    else if (s.incomeChange?.hourlyRateCents) amt = `${m(s.incomeChange.hourlyRateCents)}/saat × ${s.incomeChange.weeklyHours ?? '?'}`;
     else if (o === 'add' && s.type === 'income' && s.basis === 'gross') amt = `${amt} ${t('amt.basis.gross').toLowerCase()}`;
     return `${t(o === 'add' ? 'plan.desc.add' : 'plan.desc.change', { amount: amt })} · ${range}`;
   };
@@ -150,102 +152,123 @@ export default function Plan() {
 
   return (
     <Screen>
-      <Txt variant="title">{t('plan.title')}</Txt>
-      <Txt variant="muted">{t('plan.body')}</Txt>
+      <Header title={t('plan.titleShort')} subtitle={t('plan.bodyShort')} />
 
       <Card style={{ backgroundColor: c.accentSoft }}>
         <Txt variant="label">{t('plan.total12')}</Txt>
-        <Row left={t('plan.now')} right={<MoneyText cents={sumA} size={22} color={sumA >= 0 ? c.good : c.bad} />} />
-        {hasActive ? <Row left={t('plan.with')} right={<MoneyText cents={sumB} size={22} color={sumB >= 0 ? c.good : c.bad} />} /> : null}
-        {hasActive ? <Row left={t('plan.diff')} right={<MoneyText cents={sumB - sumA} size={18} signed color={sumB >= sumA ? c.good : c.bad} />} /> : null}
-      </Card>
-
-      <Txt variant="label">{t('plan.add')}</Txt>
-      <Card>
-        {profile.partner ? (
-          <View style={{ gap: space.sm }}>
-            <FieldLabel label={t('plan.who')} />
-            <Chips options={[{ value: 'self' as const, label: t('items.mine') }, { value: 'partner' as const, label: t('items.partner') }]}
-              value={owner} onChange={(v) => reset(() => setOwner(v))} />
-          </View>
-        ) : null}
-        <FieldLabel label={t('plan.what')} />
-        <Chips options={[{ value: 'income' as const, label: t('plan.type.income') }, { value: 'expense' as const, label: t('plan.type.expense') }]}
-          value={type} onChange={(v) => reset(() => setType(v))} />
-        <FieldLabel label={t('plan.op')} />
-        <Chips options={(['change', 'add', 'remove'] as const).map((v) => ({ value: v, label: t(`plan.op.${v}` as TrKey) }))}
-          value={op} onChange={(v) => reset(() => setOp(v))} />
-
-        {op !== 'add' ? (
-          <View style={{ gap: space.sm }}>
-            <FieldLabel label={t('plan.pick')} />
-            {targets.length === 0 ? <Txt variant="muted">{t('plan.noItems')}</Txt> : (
-              <Chips options={targets.map((x) => ({ value: x.id, label: x.label }))} value={refId ?? ''} onChange={(v) => { setRefId(v); setAmount(undefined); }} />
-            )}
-            {currentText ? <Txt variant="muted">{t('plan.current', { amount: currentText })}</Txt> : null}
-          </View>
-        ) : null}
-
-        {op === 'add' && type === 'income' ? (
-          <View style={{ gap: space.sm }}>
-            <FieldLabel label={t('plan.kind')} />
-            <Chips options={ADD_KINDS.map((k) => ({ value: k, label: t(`inc.kind.${k}` as TrKey) }))} value={kind} onChange={setKind} />
-          </View>
-        ) : null}
-
-        {op !== 'remove' && (op === 'add' || target) ? (
-          hourlyTarget && op === 'change' ? (
-            <View style={{ gap: space.md }}>
-              <MoneyField label={t('plan.newRate')} cents={rate} onChange={setRate} />
-              <NumberField label={t('plan.newHours')} value={hours} onChange={setHours} suffix="saat" decimals={1} />
-            </View>
-          ) : (
-            <View style={{ gap: space.md }}>
-              {type === 'income' && !(op === 'add' && kind === 'other') && targetInc?.kind !== 'business' ? (
-                <>
-                  <FieldLabel label={t('plan.basis')} />
-                  <Chips options={[{ value: 'gross' as const, label: t('amt.basis.gross') }, { value: 'net' as const, label: t('amt.basis.net') }]}
-                    value={basis} onChange={setBasis} />
-                </>
-              ) : null}
-              <MoneyField key={`pl-${scenario.length}-${refId}-${op}-${type}`} cents={amount} onChange={setAmount}
-                label={type === 'expense' ? t('plan.newAmount') : op === 'add' && kind === 'other' ? t('plan.newNet')
-                  : basis === 'gross' ? t('plan.newGross') : t('plan.newNet')} />
-            </View>
-          )
-        ) : null}
-
-        {op === 'add' ? <Field label={t('plan.label')} value={label} onChangeText={setLabel} placeholder={t('plan.labelPh')} /> : null}
-        <MonthField label={op === 'remove' ? t('plan.removeFrom') : t('plan.from')} value={start} onChange={setStart} />
-        {op !== 'remove' ? <ToggleRow label={t('plan.until')} value={hasEnd} onChange={setHasEnd} /> : null}
-        {op !== 'remove' && hasEnd ? <MonthField label={t('plan.end')} value={end < start ? start : end} onChange={setEnd} min={start} /> : null}
-        {preview ? <Banner tone="info" text={t('plan.preview', { month: monthLabel(start), amount: fmt(preview.after),
-          now: preview.before !== undefined ? fmt(preview.before) : '—' })} /> : null}
-        <Button title={t('common.add')} onPress={add} disabled={!draft} />
-      </Card>
-
-      {scenario.length === 0 ? <Txt variant="muted">{t('plan.none')}</Txt> : null}
-      {scenario.map((s) => (
-        <Card key={s.id}>
-          <Row left={<Txt variant="h2">{s.label}</Txt>} right={<Txt variant="muted">{s.type === 'income' ? t('plan.type.income') : t('plan.type.expense')}</Txt>} />
-          <Txt variant="muted">{describe(s)}</Txt>
-          <ToggleRow label={t('home.scenarioTag')} value={s.active} onChange={(v) => upsert({ ...s, active: v })} />
+        <MoneyText cents={hasActive ? sumB : sumA} size={34} color={(hasActive ? sumB : sumA) >= 0 ? c.good : c.bad} />
+        {hasActive ? (
           <View style={{ flexDirection: 'row', gap: space.sm }}>
-            <View style={{ flex: 1 }}><Button variant="ghost" title={t('plan.makeReal')} onPress={() => makeReal(s)} /></View>
-            <View style={{ flex: 1 }}><Button variant="danger" title={t('common.delete')} onPress={() => del(s.id)} /></View>
+            <Stat label={t('plan.now')} value={r(sumA)} />
+            <Stat label={t('plan.diff')} value={`${sumB - sumA > 0 ? '+' : ''}${r(sumB - sumA)}`} color={sumB >= sumA ? c.good : c.bad} />
+          </View>
+        ) : <Txt variant="muted">{t('plan.noActive')}</Txt>}
+      </Card>
+
+      {formOpen ? (
+        <Card>
+          <Row left={<Txt variant="h2">{t('plan.add')}</Txt>} right={<Button variant="ghost" compact title={t('common.cancel')} onPress={() => setFormOpen(false)} />} />
+          {profile.partner ? (
+            <View style={{ gap: space.sm }}>
+              <FieldLabel label={t('plan.who')} />
+              <Chips options={[{ value: 'self' as const, label: t('items.mine') }, { value: 'partner' as const, label: t('items.partner') }]}
+                value={owner} onChange={(v) => reset(() => setOwner(v))} />
+            </View>
+          ) : null}
+          <FieldLabel label={t('plan.what')} />
+          <Chips options={[{ value: 'income' as const, label: t('plan.type.income') }, { value: 'expense' as const, label: t('plan.type.expense') }]}
+            value={type} onChange={(v) => reset(() => setType(v))} />
+          <FieldLabel label={t('plan.op')} />
+          <Chips options={(['change', 'add', 'remove'] as const).map((v) => ({ value: v, label: t(`plan.op.${v}` as TrKey) }))}
+            value={op} onChange={(v) => reset(() => setOp(v))} />
+
+          {op !== 'add' ? (
+            <View style={{ gap: space.sm }}>
+              <FieldLabel label={t('plan.pick')} />
+              {targets.length === 0 ? <Txt variant="muted">{t('plan.noItems')}</Txt> : (
+                <Chips options={targets.map((x) => ({ value: x.id, label: x.label }))} value={refId ?? ''} onChange={(v) => { setRefId(v); setAmount(undefined); }} />
+              )}
+              {currentText ? <Txt variant="muted">{t('plan.current', { amount: currentText })}</Txt> : null}
+            </View>
+          ) : null}
+
+          {op === 'add' && type === 'income' ? (
+            <View style={{ gap: space.sm }}>
+              <FieldLabel label={t('plan.kind')} />
+              <Chips options={ADD_KINDS.map((k) => ({ value: k, label: t(`inc.kind.${k}` as TrKey) }))} value={kind} onChange={setKind} />
+            </View>
+          ) : null}
+
+          {op !== 'remove' && (op === 'add' || target) ? (
+            hourlyTarget && op === 'change' ? (
+              <View style={{ gap: space.md }}>
+                <MoneyField label={t('plan.newRate')} cents={rate} onChange={setRate} />
+                <NumberField label={t('plan.newHours')} value={hours} onChange={setHours} suffix="saat" decimals={1} />
+              </View>
+            ) : (
+              <View style={{ gap: space.md }}>
+                {type === 'income' && !(op === 'add' && kind === 'other') && targetInc?.kind !== 'business' ? (
+                  <>
+                    <FieldLabel label={t('plan.basis')} />
+                    <Chips options={[{ value: 'gross' as const, label: t('amt.basis.gross') }, { value: 'net' as const, label: t('amt.basis.net') }]}
+                      value={basis} onChange={setBasis} />
+                  </>
+                ) : null}
+                <MoneyField key={`pl-${scenario.length}-${refId}-${op}-${type}`} cents={amount} onChange={setAmount}
+                  label={type === 'expense' ? t('plan.newAmount') : op === 'add' && kind === 'other' ? t('plan.newNet')
+                    : basis === 'gross' ? t('plan.newGross') : t('plan.newNet')} />
+              </View>
+            )
+          ) : null}
+
+          {op === 'add' ? <Field label={t('plan.label')} value={label} onChangeText={setLabel} placeholder={t('plan.labelPh')} /> : null}
+          <MonthField label={op === 'remove' ? t('plan.removeFrom') : t('plan.from')} value={start} onChange={setStart} />
+          {op !== 'remove' ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Txt>{t('plan.until')}</Txt><Switch value={hasEnd} onValueChange={setHasEnd} trackColor={{ true: c.accent, false: c.line }} accessibilityLabel={t('plan.until')} /></View> : null}
+          {op !== 'remove' && hasEnd ? <MonthField label={t('plan.end')} value={end < start ? start : end} onChange={setEnd} min={start} /> : null}
+          {preview ? <Banner tone="info" text={t('plan.preview', { month: monthLabel(start), amount: m(preview.after),
+            now: preview.before !== undefined ? m(preview.before) : '—' })} /> : null}
+          <Button title={t('common.add')} onPress={add} disabled={!draft} />
+        </Card>
+      ) : (
+        <Button title={t('plan.new')} icon="add" onPress={() => setFormOpen(true)} />
+      )}
+
+      {scenario.length === 0 && !formOpen ? <Txt variant="muted">{t('plan.none')}</Txt> : null}
+      {scenario.map((s) => (
+        <Card key={s.id} style={s.active ? undefined : { opacity: 0.7 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Txt variant="h2">{s.label}</Txt>
+              <Txt variant="muted">{s.type === 'income' ? t('plan.type.income') : t('plan.type.expense')} · {describe(s)}</Txt>
+            </View>
+            <Switch value={s.active} onValueChange={(v) => upsert({ ...s, active: v })} trackColor={{ true: c.accent, false: c.line }}
+              accessibilityLabel={`${s.label}: ${t('home.scenarioTag')}`} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: space.sm }}>
+            <View style={{ flex: 1 }}><Button variant="ghost" compact icon="checkmark-circle-outline" title={t('plan.makeReal')} onPress={() => makeReal(s)} /></View>
+            <View style={{ flex: 1 }}><Button variant="danger" compact icon="trash-outline" title={t('common.delete')} onPress={() =>
+              Alert.alert(t('common.confirmDelete'), s.label, [
+                { text: t('common.cancel'), style: 'cancel' },
+                { text: t('common.delete'), style: 'destructive', onPress: () => del(s.id) },
+              ])} /></View>
           </View>
         </Card>
       ))}
 
-      <Txt variant="label">{t('plan.monthly')}</Txt>
-      <Card>
-        {a.map((m, i) => (
-          <Row key={m.month} left={`${monthShort(m.month)} ${m.month.slice(2, 4)}`}
-            right={<Txt>{fmtRound(m.saved)}{hasActive ? <Txt color={b[i].saved >= m.saved ? c.good : c.bad}>  →  {fmtRound(b[i].saved)}</Txt> : null}</Txt>} />
-        ))}
-      </Card>
-      <Banner tone="info" text={t('plan.realHint')} />
-      <Banner tone="info" text={`${t('plan.lifeTitle')}: ${t('plan.lifeBody')}`} />
+      <Collapsible title={t('plan.monthly')}>
+        <Card>
+          {a.map((x, i) => (
+            <Row key={x.month} left={`${monthShort(x.month)} ${x.month.slice(2, 4)}`}
+              right={<Txt style={{ fontVariant: ['tabular-nums'] }}>{r(x.saved)}{hasActive ? <Txt color={b[i].saved >= x.saved ? c.good : c.bad}>  →  {r(b[i].saved)}</Txt> : null}</Txt>} />
+          ))}
+        </Card>
+      </Collapsible>
+      <Collapsible title={t('plan.howTitle')}>
+        <Txt variant="muted">{t('plan.body')}</Txt>
+        <Banner tone="info" text={t('plan.realHint')} />
+        <Banner tone="info" text={`${t('plan.lifeTitle')}: ${t('plan.lifeBody')}`} />
+      </Collapsible>
     </Screen>
   );
 }
